@@ -1632,7 +1632,10 @@ class MusicService :
 
     fun refreshPlaybackNotification() {
         updateNotification()
-        runCatching { super.onUpdateNotification(mediaSession, player.isPlaying) }
+        // The service owns foreground promotion. Passing player.isPlaying here lets
+        // Media3 call startForegroundService() from a background notification update,
+        // which Android 12+ can reject with ForegroundServiceStartNotAllowedException.
+        runCatching { super.onUpdateNotification(mediaSession, false) }
             .onFailure { reportException(it) }
     }
 
@@ -5430,7 +5433,10 @@ class MusicService :
 
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
         if (startInForegroundRequired) ensureStartedAsForeground()
-        runCatching { super.onUpdateNotification(session, startInForegroundRequired) }
+        // We already promote MusicService explicitly in onCreate/onStartCommand. Never
+        // delegate the foreground-start decision back to Media3, because its async
+        // notification callback may run outside an Android-allowed start window.
+        runCatching { super.onUpdateNotification(session, false) }
             .onFailure { reportException(it) }
     }
 
