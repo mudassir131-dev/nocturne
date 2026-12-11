@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -193,6 +195,7 @@ fun HomeScreen(
                     HomePersonalizedHeader(
                         name = displayName,
                         navController = navController,
+                        avatarUrl = url,
                     )
                     if (showHomeCategoryChips) {
                         ChipsRow(
@@ -235,10 +238,42 @@ fun HomeScreen(
                             navController = navController,
                             modifier = Modifier.animateItem(),
                         )
+                        Spacer(modifier = Modifier.height(22.dp))
+                    }
+                }
+
+                if (allYtItems.isNotEmpty()) {
+                    item(key = "blast_today") {
+                        BlastTodaySection(
+                            items = allYtItems,
+                            mediaMetadata = mediaMetadata,
+                            isPlaying = isPlaying,
+                            navController = navController,
+                            playerConnection = playerConnection,
+                            menuState = menuState,
+                            haptic = haptic,
+                            scope = scope,
+                            modifier = Modifier.animateItem(),
+                        )
+                        Spacer(modifier = Modifier.height(22.dp))
                     }
                 }
 
                 quickPicks?.takeIf { it.isNotEmpty() }?.let { picks ->
+                    item(key = "playlist_of_the_day") {
+                        PlaylistOfTheDaySection(
+                            songs = picks,
+                            mediaMetadata = mediaMetadata,
+                            isPlaying = isPlaying,
+                            navController = navController,
+                            playerConnection = playerConnection,
+                            menuState = menuState,
+                            haptic = haptic,
+                            modifier = Modifier.animateItem(),
+                        )
+                        Spacer(modifier = Modifier.height(22.dp))
+                    }
+
                     item(key = "quick_picks_cards") {
                         QuickPicksSection(
                             quickPicks = picks,

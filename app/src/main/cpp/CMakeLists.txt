@@ -37,3 +37,7 @@ target_link_libraries(nocturne_audio PRIVATE
     log
     android
 )
+
+if(CMAKE_HOST_WIN32 AND ANDROID_STL STREQUAL "c++_shared")
+    target_link_libraries(nocturne_audio PRIVATE c++_shared)
+endif()

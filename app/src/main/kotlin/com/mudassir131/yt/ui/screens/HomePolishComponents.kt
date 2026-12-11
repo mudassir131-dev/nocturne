@@ -1,27 +1,33 @@
+/*
+ * Nocturne - by Mudassir
+ * Licensed Under GPL-3.0
+ */
+
 package com.mudassir131.yt.ui.screens
 
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -29,10 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,115 +45,169 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.mudassir131.yt.R
-import com.mudassir131.yt.LocalPlayerConnection
 import com.mudassir131.yt.LocalDatabase
+import com.mudassir131.yt.LocalPlayerConnection
+import com.mudassir131.yt.R
 import com.mudassir131.yt.db.entities.PlaylistEntity
+import com.mudassir131.yt.db.entities.Song
+import com.mudassir131.yt.extensions.togglePlayPause
 import com.mudassir131.yt.innertube.YouTube
+import com.mudassir131.yt.innertube.models.AlbumItem
+import com.mudassir131.yt.innertube.models.ArtistItem
 import com.mudassir131.yt.innertube.models.PlaylistItem
-import com.mudassir131.yt.innertube.utils.completed
-import com.mudassir131.yt.models.toMediaMetadata
+import com.mudassir131.yt.innertube.models.SongItem
+import com.mudassir131.yt.innertube.models.WatchEndpoint
+import com.mudassir131.yt.innertube.models.YTItem
 import com.mudassir131.yt.innertube.toHighResThumbnail
+import com.mudassir131.yt.innertube.utils.completed
+import com.mudassir131.yt.models.MediaMetadata
+import com.mudassir131.yt.models.toMediaMetadata
+import com.mudassir131.yt.playback.PlayerConnection
+import com.mudassir131.yt.playback.queues.YouTubeAlbumRadio
 import com.mudassir131.yt.playback.queues.YouTubeQueue
-import com.mudassir131.yt.ui.component.AnimatedHeaderAction
+import com.mudassir131.yt.ui.component.MenuState
+import com.mudassir131.yt.ui.component.NocturneIndigoSoft
+import com.mudassir131.yt.ui.component.NocturneWordmark
+import com.mudassir131.yt.ui.component.nocturneBrandAccent
 import com.mudassir131.yt.ui.menu.AddToPlaylistDialog
+import com.mudassir131.yt.ui.menu.SongMenu
+import com.mudassir131.yt.ui.menu.YouTubeAlbumMenu
+import com.mudassir131.yt.ui.menu.YouTubePlaylistMenu
+import com.mudassir131.yt.ui.menu.YouTubeSongMenu
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 
 data class CuratedFeature(
     val category: String,
     val playlist: PlaylistItem,
 )
 
-private val CuratedHeroEdgePadding = 12.dp
-
 @Composable
 fun HomePersonalizedHeader(
     name: String,
     navController: NavController,
     modifier: Modifier = Modifier,
+    avatarUrl: String? = null,
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) now = LocalDateTime.now()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            now = LocalDateTime.now()
-        }
-    }
-    val greeting = when (now.hour) {
-        in 5..11 -> "Good Morning"
-        in 12..16 -> "Good Afternoon"
-        in 17..20 -> "Good Evening"
-        else -> "Good Night"
-    }
+    val brandAccent = nocturneBrandAccent()
+    val initial = name.firstOrNull()?.uppercaseChar()?.toString() ?: "N"
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Hi, $name",
-                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 39.sp),
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = greeting,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
+        // User avatar with subtle unread/activity dot
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clickable { navController.navigate("settings/account") },
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .align(Alignment.Center)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!avatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = avatarUrl,
+                        contentDescription = name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = initial,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = brandAccent,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .align(Alignment.TopEnd)
+                    .background(brandAccent, CircleShape)
+                    .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape),
             )
         }
-        AnimatedHeaderAction(
-            icon = R.drawable.broadcast,
-            contentDescription = "Announcements",
-            onClick = { navController.navigate("broadcast") },
+
+        // Centered Nocturne cursive script logo
+        NocturneWordmark(
+            fontSize = 27.sp,
+            color = brandAccent,
         )
-        Spacer(Modifier.width(8.dp))
-        AnimatedHeaderAction(
-            icon = R.drawable.favorite_border,
-            contentDescription = "Favorites",
-            onClick = { navController.navigate("auto_playlist/liked") },
-        )
-        Spacer(Modifier.width(8.dp))
-        AnimatedHeaderAction(
-            icon = R.drawable.settings,
-            contentDescription = "Settings",
-            onClick = { navController.navigate("settings") },
-        )
+
+        // Announcements & Settings actions
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable { navController.navigate("broadcast") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.broadcast),
+                    contentDescription = "Announcements",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(19.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-8).dp, y = 8.dp)
+                        .background(brandAccent, CircleShape),
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable { navController.navigate("settings") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.settings),
+                    contentDescription = "Settings",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CuratedTrendingCarousel(
     features: List<CuratedFeature>,
@@ -159,80 +216,64 @@ fun CuratedTrendingCarousel(
 ) {
     if (features.isEmpty()) return
     val playerConnection = LocalPlayerConnection.current
-    val pagerState = rememberPagerState(pageCount = { features.size })
-    val isInteracting by remember { derivedStateOf { pagerState.isScrollInProgress } }
+    val brandAccent = nocturneBrandAccent()
 
-    LaunchedEffect(pagerState.currentPage, isInteracting, features.size) {
-        if (!isInteracting && features.size > 1) {
-            delay(6_500)
-            pagerState.animateScrollToPage(
-                page = (pagerState.currentPage + 1) % features.size,
-                animationSpec = tween(560),
-            )
-        }
-    }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+    ) {
+        items(
+            items = features,
+            key = { it.playlist.id },
+        ) { feature ->
+            Column(modifier = Modifier.width(278.dp)) {
+                Text(
+                    text = feature.category.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 0.8.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = feature.playlist.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Nocturne Music",
+                    fontFamily = FontFamily.Cursive,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
+                    color = brandAccent,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = "Curated & trending",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(
-                start = CuratedHeroEdgePadding,
-                end = CuratedHeroEdgePadding,
-                top = 8.dp,
-                bottom = 8.dp,
-            ),
-        )
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(horizontal = CuratedHeroEdgePadding),
-            pageSpacing = 12.dp,
-            key = { features[it].playlist.id },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(204.dp),
-        ) { page ->
-            val feature = features[page]
-            val selected = pagerState.currentPage == page
-            val scale by animateFloatAsState(if (selected) 1f else 0.965f, tween(220), label = "curated-depth")
-            CuratedCard(
-                feature = feature,
-                onOpen = {
-                    navController.navigate(
-                        "curated/${feature.playlist.id}?category=${Uri.encode(feature.category)}" +
-                            "&title=${Uri.encode(feature.playlist.title)}" +
-                            "&thumbnail=${Uri.encode(feature.playlist.thumbnail.orEmpty())}",
-                    )
-                },
-                onPlay = {
-                    feature.playlist.playEndpoint?.let { endpoint ->
-                        playerConnection?.playQueue(YouTubeQueue(endpoint))
-                    } ?: navController.navigate("online_playlist/${feature.playlist.id}")
-                },
-                modifier = Modifier.scale(scale),
-            )
-        }
-        if (features.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                repeat(features.size.coerceAtMost(10)) { index ->
-                    val selected = pagerState.currentPage % 10 == index
-                    Box(
-                        Modifier
-                            .padding(horizontal = 3.dp)
-                            .size(if (selected) 8.dp else 5.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                            )
-                    )
-                }
+                CuratedCard(
+                    feature = feature,
+                    onOpen = {
+                        navController.navigate(
+                            "curated/${feature.playlist.id}?category=${Uri.encode(feature.category)}" +
+                                "&title=${Uri.encode(feature.playlist.title)}" +
+                                "&thumbnail=${Uri.encode(feature.playlist.thumbnail.orEmpty())}",
+                        )
+                    },
+                    onPlay = {
+                        feature.playlist.playEndpoint?.let { endpoint ->
+                            playerConnection?.playQueue(YouTubeQueue(endpoint))
+                        } ?: navController.navigate("online_playlist/${feature.playlist.id}")
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(152.dp),
+                )
             }
         }
     }
@@ -273,12 +314,12 @@ private fun CuratedCard(
     val palette = remember(feature.category, feature.playlist.title) {
         curatedPalette("${feature.category} ${feature.playlist.title}")
     }
+
     Surface(
         modifier = modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onOpen),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(24.dp),
         color = palette.first(),
         tonalElevation = 2.dp,
     ) {
@@ -289,73 +330,43 @@ private fun CuratedCard(
         ) {
             AsyncImage(
                 model = feature.playlist.thumbnail?.toHighResThumbnail(),
-                contentDescription = null,
+                contentDescription = feature.playlist.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.48f),
+                modifier = Modifier.fillMaxSize(),
             )
+
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.horizontalGradient(
-                            listOf(palette.first(), palette.first().copy(alpha = 0.96f), Color.Transparent),
-                            endX = 900f,
-                        )
-                    )
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x66000000),
+                                Color(0x22000000),
+                                Color(0xB3000000),
+                            ),
+                        ),
+                    ),
             )
-            Column(
+
+            Text(
+                text = feature.playlist.title,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.69f)
-                    .padding(20.dp),
-            ) {
-                Text(
-                    text = feature.playlist.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = feature.category,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.82f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 7.dp),
-                )
-                feature.playlist.songCountText?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.68f),
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Surface(
-                    onClick = onPlay,
-                    shape = CircleShape,
-                    color = Color.White,
-                    contentColor = Color.Black,
-                    modifier = Modifier.size(54.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = "Play",
-                        modifier = Modifier.padding(15.dp),
-                    )
-                }
-            }
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth(0.68f)
+                    .padding(16.dp),
+            )
+
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(14.dp),
+                    .padding(12.dp),
             ) {
                 CuratedSecondaryAction(
                     icon = if (isFavorite) R.drawable.favorite else R.drawable.favorite_border,
@@ -392,6 +403,42 @@ private fun CuratedCard(
                     onClick = { showAddDialog = true },
                 )
             }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = feature.playlist.songCountText
+                        ?: "${feature.category} • Nocturne Edition",
+                    color = Color.White.copy(alpha = 0.86f),
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(NocturneIndigoSoft.copy(alpha = 0.55f))
+                        .border(1.dp, Color.White.copy(alpha = 0.48f), CircleShape)
+                        .clickable(onClick = onPlay),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.play),
+                        contentDescription = "Play",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -407,13 +454,427 @@ private fun CuratedSecondaryAction(
         shape = CircleShape,
         color = Color.Black.copy(alpha = 0.34f),
         contentColor = Color.White,
-        modifier = Modifier.size(42.dp),
+        modifier = Modifier.size(32.dp),
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(7.dp),
         )
+    }
+}
+
+/**
+ * BLAST TODAY section matching Nocturne's ringed circular playlist cards with listener badges.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun BlastTodaySection(
+    items: List<YTItem>,
+    mediaMetadata: MediaMetadata?,
+    isPlaying: Boolean,
+    navController: NavController,
+    playerConnection: PlayerConnection,
+    menuState: MenuState,
+    haptic: HapticFeedback,
+    scope: CoroutineScope,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    val brandAccent = nocturneBrandAccent()
+    val ringColors = remember {
+        listOf(Color(0xFFC88719), Color(0xFF17171F), Color(0xFF423C8C), Color(0xFF1F6E5D))
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = "BLAST TODAY",
+            color = brandAccent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.6.sp,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            itemsIndexed(
+                items = items.distinctBy { it.id }.take(12),
+                key = { _, item -> "blast_${item.id}" },
+            ) { index, item ->
+                val ringColor = ringColors[index % ringColors.size]
+                val isItemActive = when (item) {
+                    is SongItem -> item.id == mediaMetadata?.id
+                    is AlbumItem -> item.id == mediaMetadata?.album?.id
+                    else -> false
+                }
+                val categoryLabel = when (item) {
+                    is PlaylistItem -> "PUBLIC PLAYLIST"
+                    is AlbumItem -> "NEW ALBUM"
+                    is SongItem -> "TRENDING TRACK"
+                    is ArtistItem -> "FEATURED ARTIST"
+                }
+                val subtitleText = when (item) {
+                    is PlaylistItem -> item.author?.name ?: item.songCountText ?: "Curated on Nocturne"
+                    is AlbumItem -> item.artists?.joinToString { it.name } ?: "Album"
+                    is SongItem -> item.artists.joinToString { it.name }
+                    is ArtistItem -> "Artist Radio"
+                }
+
+                val openOrPlay: () -> Unit = {
+                    when (item) {
+                        is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                        is AlbumItem -> navController.navigate("album/${item.id}")
+                        is ArtistItem -> navController.navigate("artist/${item.id}")
+                        is SongItem -> {
+                            if (isItemActive) {
+                                playerConnection.player.togglePlayPause()
+                            } else {
+                                playerConnection.playQueue(
+                                    YouTubeQueue(
+                                        endpoint = WatchEndpoint(videoId = item.id),
+                                        preloadItem = item.toMediaMetadata(),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val playAction: () -> Unit = {
+                    when (item) {
+                        is PlaylistItem -> item.playEndpoint?.let {
+                            playerConnection.playQueue(YouTubeQueue(it))
+                        } ?: navController.navigate("online_playlist/${item.id}")
+                        is AlbumItem -> playerConnection.playQueue(YouTubeAlbumRadio(item.playlistId))
+                        is ArtistItem -> item.radioEndpoint?.let {
+                            playerConnection.playQueue(YouTubeQueue(it))
+                        } ?: navController.navigate("artist/${item.id}")
+                        is SongItem -> {
+                            if (isItemActive) {
+                                playerConnection.player.togglePlayPause()
+                            } else {
+                                playerConnection.playQueue(
+                                    YouTubeQueue(
+                                        endpoint = WatchEndpoint(videoId = item.id),
+                                        preloadItem = item.toMediaMetadata(),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .width(168.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .combinedClickable(
+                            onClick = openOrPlay,
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                menuState.show {
+                                    when (item) {
+                                        is SongItem -> YouTubeSongMenu(item, navController, menuState::dismiss)
+                                        is AlbumItem -> YouTubeAlbumMenu(item, navController, menuState::dismiss)
+                                        is PlaylistItem -> YouTubePlaylistMenu(
+                                            playlist = item,
+                                            coroutineScope = scope,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                        is ArtistItem -> Unit
+                                    }
+                                }
+                            },
+                        )
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier.size(114.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(90.dp)
+                                .clip(CircleShape)
+                                .background(ringColor)
+                                .padding(7.dp)
+                                .clip(CircleShape),
+                        ) {
+                            AsyncImage(
+                                model = item.thumbnail?.toHighResThumbnail(),
+                                contentDescription = item.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+
+                        // Clustered listener initials badges
+                        BlastMiniBadge(
+                            text = "N",
+                            background = Color(0xFF4C5682),
+                            modifier = Modifier
+                                .size(22.dp)
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-14).dp, y = 2.dp),
+                        )
+                        BlastMiniBadge(
+                            text = "M",
+                            background = Color(0xFF285C4D),
+                            modifier = Modifier
+                                .size(20.dp)
+                                .align(Alignment.CenterStart)
+                                .offset(x = 2.dp, y = 10.dp),
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-2).dp, y = 18.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFF1A1A22))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "99+",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .offset(x = 4.dp, y = (-4).dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFF3A3A46).copy(alpha = 0.9f))
+                                .clickable(onClick = playAction)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (isItemActive && isPlaying) R.drawable.pause else R.drawable.play,
+                                ),
+                                contentDescription = "Play ${item.title}",
+                                tint = Color.White,
+                                modifier = Modifier.size(10.dp),
+                            )
+                            Text(
+                                text = if (isItemActive && isPlaying) "Live" else "Play",
+                                color = Color.White,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = categoryLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.7.sp,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BlastMiniBadge(
+    text: String,
+    background: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(background)
+            .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainerLow, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/**
+ * PLAYLIST OF THE DAY section featuring large rounded-square cards with frosted top-left tags.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PlaylistOfTheDaySection(
+    songs: List<Song>,
+    mediaMetadata: MediaMetadata?,
+    isPlaying: Boolean,
+    navController: NavController,
+    playerConnection: PlayerConnection,
+    menuState: MenuState,
+    haptic: HapticFeedback,
+    modifier: Modifier = Modifier,
+) {
+    if (songs.isEmpty()) return
+    val brandAccent = nocturneBrandAccent()
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = "PLAYLIST OF THE DAY",
+            color = brandAccent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.6.sp,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            itemsIndexed(
+                items = songs.distinctBy { it.id }.take(12),
+                key = { _, song -> "daily_${song.id}" },
+            ) { index, song ->
+                val isActive = song.id == mediaMetadata?.id
+                val badgeLabel = when {
+                    song.song.albumName != null && index % 2 == 0 -> "Album"
+                    index % 3 == 2 -> "Mix"
+                    else -> "Song"
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(168.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .combinedClickable(
+                            onClick = {
+                                if (isActive) {
+                                    playerConnection.player.togglePlayPause()
+                                } else {
+                                    playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
+                                }
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                menuState.show {
+                                    SongMenu(
+                                        originalSong = song,
+                                        navController = navController,
+                                        onDismiss = menuState::dismiss,
+                                    )
+                                }
+                            },
+                        ),
+                ) {
+                    AsyncImage(
+                        model = song.song.thumbnailUrl?.toHighResThumbnail(),
+                        contentDescription = song.song.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color(0x99000000)),
+                                ),
+                            ),
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(12.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.24f))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = badgeLabel,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+
+                    if (isActive && isPlaying) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(12.dp)
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(NocturneIndigoSoft.copy(alpha = 0.85f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.volume_up),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(14.dp),
+                    ) {
+                        Text(
+                            text = song.song.title,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = song.artists.joinToString { it.name },
+                            color = Color.White.copy(alpha = 0.8f),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -428,7 +889,7 @@ private fun curatedPalette(text: String): List<Color> {
         "devotional" in lower -> Color(0xFF92400E) to Color(0xFFFBBF24)
         "hip" in lower || "rap" in lower -> Color(0xFF111827) to Color(0xFF7C3AED)
         "international" in lower || "global" in lower || "pop" in lower -> Color(0xFF1E3A8A) to Color(0xFF8B5CF6)
-        else -> Color(0xFF312E81) to Color(0xFF0F766E)
+        else -> Color(0xFF231F5D) to Color(0xFF5D57A5)
     }
     return listOf(pair.first, pair.second.copy(alpha = 0.88f))
 }
