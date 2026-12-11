@@ -107,6 +107,9 @@ fun NavGraphBuilder.navigationBuilder(
     composable(Screens.Home.route) {
         HomeScreen(navController)
     }
+    composable(Screens.Discover.route) {
+        ExploreScreen(navController)
+    }
     composable(
         Screens.Library.route,
     ) {
