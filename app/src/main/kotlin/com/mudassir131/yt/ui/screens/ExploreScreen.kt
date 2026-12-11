@@ -17,30 +17,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -56,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -83,7 +77,6 @@ import com.mudassir131.yt.extensions.togglePlayPause
 import com.mudassir131.yt.innertube.models.AlbumItem
 import com.mudassir131.yt.innertube.models.SongItem
 import com.mudassir131.yt.innertube.models.WatchEndpoint
-import com.mudassir131.yt.innertube.toHighResThumbnail
 import com.mudassir131.yt.models.toMediaMetadata
 import com.mudassir131.yt.playback.queues.YouTubeAlbumRadio
 import com.mudassir131.yt.playback.queues.YouTubeQueue
@@ -95,6 +88,7 @@ import com.mudassir131.yt.ui.component.NocturneWordmark
 import com.mudassir131.yt.ui.component.SpotifyPlaylistImportDialog
 import com.mudassir131.yt.ui.component.SpotifyWaveGlyph
 import com.mudassir131.yt.ui.component.nocturneBrandAccent
+import com.mudassir131.yt.ui.component.rememberNocturneThumbRequest
 import com.mudassir131.yt.ui.component.shimmer.GridItemPlaceHolder
 import com.mudassir131.yt.ui.component.shimmer.ShimmerHost
 import com.mudassir131.yt.ui.component.shimmer.TextPlaceholder
@@ -105,6 +99,10 @@ import com.mudassir131.yt.viewmodels.ChartsViewModel
 import com.mudassir131.yt.viewmodels.ExploreViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+private val RankedCardScrim = Brush.verticalGradient(
+    colors = listOf(Color(0x55000000), Color.Transparent, Color(0xB3000000)),
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -125,7 +123,7 @@ fun ExploreScreen(
     val isChartsLoading by chartsViewModel.isLoading.collectAsState()
 
     val coroutineScope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
+    val lazyListState = rememberLazyListState()
     var showSpotifyDialog by rememberSaveable { mutableStateOf(false) }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -140,7 +138,7 @@ fun ExploreScreen(
 
     LaunchedEffect(scrollToTop) {
         if (scrollToTop) {
-            scrollState.animateScrollTo(0)
+            lazyListState.animateScrollToItem(0)
             backStackEntry?.savedStateHandle?.set("scrollToTop", false)
         }
     }
@@ -164,129 +162,299 @@ fun ExploreScreen(
     val brandAccent = nocturneBrandAccent()
 
     NocturneDynamicScreen(disableBlur = disableBlur) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .verticalScroll(scrollState),
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxSize(),
         ) {
-            // Top bar: Back button, Nocturne wordmark, Sparkle shuffle mix button
-            DiscoverTopHeader(
-                onBackClick = {
-                    if (!navController.popBackStack()) {
-                        navController.navigate(Screens.Home.route) {
-                            launchSingleTop = true
+            item(key = "discover_header") {
+                DiscoverTopHeader(
+                    onBackClick = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate(Screens.Home.route) {
+                                launchSingleTop = true
+                            }
                         }
-                    }
-                },
-                onMagicMixClick = {
-                    val randomSong = rankedSongs.randomOrNull()
-                    if (randomSong != null) {
-                        playerConnection.playQueue(
-                            YouTubeQueue(
-                                endpoint = WatchEndpoint(videoId = randomSong.id),
-                                preloadItem = randomSong.toMediaMetadata(),
-                            ),
-                        )
-                    } else {
-                        deckAlbums.randomOrNull()?.let { album ->
-                            playerConnection.playQueue(YouTubeAlbumRadio(album.playlistId))
+                    },
+                    onMagicMixClick = {
+                        val randomSong = rankedSongs.randomOrNull()
+                        if (randomSong != null) {
+                            playerConnection.playQueue(
+                                YouTubeQueue(
+                                    endpoint = WatchEndpoint(videoId = randomSong.id),
+                                    preloadItem = randomSong.toMediaMetadata(),
+                                ),
+                            )
+                        } else {
+                            deckAlbums.randomOrNull()?.let { album ->
+                                playerConnection.playQueue(YouTubeAlbumRadio(album.playlistId))
+                            }
                         }
-                    }
-                },
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Connect Spotify pill button -> launches real Spotify playlist importer
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable { showSpotifyDialog = true }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SpotifyWaveGlyph(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                    },
                 )
-                Text(
-                    text = "Connect Spotify",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+                Spacer(modifier = Modifier.height(10.dp))
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
-
-            if (deckAlbums.isNotEmpty()) {
-                val initialIndex = remember(deckAlbums.size) {
-                    if (deckAlbums.size >= 3) 2.coerceAtMost(deckAlbums.lastIndex) else 0
-                }
-                val pagerState = rememberPagerState(
-                    initialPage = initialIndex,
-                    pageCount = { deckAlbums.size },
-                )
-                val focusedAlbum = deckAlbums[pagerState.currentPage]
-                val isFocusedAlbumPlaying = isPlaying && mediaMetadata?.album?.id == focusedAlbum.id
-
-                // Fanned 3D horizontal album cover carousel
-                BoxWithConstraints(
+            // Connect Spotify pill button -> launches real Spotify playlist importer
+            item(key = "connect_spotify") {
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(212.dp),
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { showSpotifyDialog = true }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val cardWidth = 186.dp
-                    val horizontalPadding = ((maxWidth - cardWidth) / 2).coerceAtLeast(16.dp)
+                    SpotifyWaveGlyph(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Connect Spotify",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(modifier = Modifier.height(18.dp))
+            }
 
-                    HorizontalPager(
-                        state = pagerState,
-                        pageSize = PageSize.Fixed(cardWidth),
-                        contentPadding = PaddingValues(horizontal = horizontalPadding),
-                        beyondViewportPageCount = 3,
-                        modifier = Modifier.fillMaxSize(),
-                    ) { page ->
-                        val album = deckAlbums[page]
-                        val pageOffset =
-                            (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                        val absOffset = abs(pageOffset)
-                        val scale = (1f - 0.14f * absOffset).coerceAtLeast(0.68f)
-                        val isFocused = page == pagerState.currentPage
+            // Fanned 3D album deck + focused album playback controls
+            item(key = "album_deck") {
+                if (deckAlbums.isNotEmpty()) {
+                    val initialIndex = remember(deckAlbums.size) {
+                        if (deckAlbums.size >= 3) 2.coerceAtMost(deckAlbums.lastIndex) else 0
+                    }
+                    val pagerState = rememberPagerState(
+                        initialPage = initialIndex,
+                        pageCount = { deckAlbums.size },
+                    )
+                    val focusedAlbum = deckAlbums[pagerState.currentPage]
+                    val isFocusedAlbumPlaying = isPlaying && mediaMetadata?.album?.id == focusedAlbum.id
 
-                        Box(
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        BoxWithConstraints(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .zIndex(10f - absOffset)
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                    translationX = pageOffset * 96.dp.toPx()
-                                    rotationZ = -pageOffset * 8.5f
-                                    alpha = (1f - 0.08f * absOffset).coerceAtLeast(0.75f)
-                                },
-                            contentAlignment = Alignment.Center,
+                                .fillMaxWidth()
+                                .height(212.dp),
                         ) {
-                            FannedAlbumDeckCard(
-                                album = album,
-                                isFocused = isFocused,
-                                onClick = {
-                                    if (isFocused) {
-                                        navController.navigate("album/${album.id}")
-                                    } else {
-                                        coroutineScope.launch {
-                                            pagerState.animateScrollToPage(page)
+                            val cardWidth = 186.dp
+                            val horizontalPadding = ((maxWidth - cardWidth) / 2).coerceAtLeast(16.dp)
+
+                            HorizontalPager(
+                                state = pagerState,
+                                pageSize = PageSize.Fixed(cardWidth),
+                                contentPadding = PaddingValues(horizontal = horizontalPadding),
+                                beyondViewportPageCount = 2,
+                                key = { deckAlbums[it].id },
+                                modifier = Modifier.fillMaxSize(),
+                            ) { page ->
+                                val album = deckAlbums[page]
+                                val pageOffset =
+                                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                val absOffset = abs(pageOffset)
+                                val scale = (1f - 0.14f * absOffset).coerceAtLeast(0.68f)
+                                val isFocused = page == pagerState.currentPage
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .zIndex(10f - absOffset)
+                                        .graphicsLayer {
+                                            scaleX = scale
+                                            scaleY = scale
+                                            translationX = pageOffset * 96.dp.toPx()
+                                            rotationZ = -pageOffset * 8.5f
+                                            alpha = (1f - 0.08f * absOffset).coerceAtLeast(0.75f)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    FannedAlbumDeckCard(
+                                        album = album,
+                                        isFocused = isFocused,
+                                        onClick = {
+                                            if (isFocused) {
+                                                navController.navigate("album/${album.id}")
+                                            } else {
+                                                coroutineScope.launch {
+                                                    pagerState.animateScrollToPage(page)
+                                                }
+                                            }
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            menuState.show {
+                                                YouTubeAlbumMenu(
+                                                    albumItem = album,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss,
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = focusedAlbum.artists?.joinToString { it.name }.orEmpty()
+                                .ifBlank { "Nocturne Release" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = focusedAlbum.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = focusedAlbum.year?.let { "$it  •  Album" } ?: "New Release",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 18.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.skip_previous),
+                                contentDescription = "Previous",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clickable {
+                                        val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
+                                        coroutineScope.launch { pagerState.animateScrollToPage(prev) }
+                                    },
+                            )
+
+                            DashedPlaybackRing(
+                                isPlaying = isFocusedAlbumPlaying,
+                                ringColor = brandAccent,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        if (mediaMetadata?.album?.id == focusedAlbum.id) {
+                                            playerConnection.player.togglePlayPause()
+                                        } else {
+                                            playerConnection.playQueue(YouTubeAlbumRadio(focusedAlbum.playlistId))
                                         }
+                                    },
+                            ) {
+                                Icon(
+                                    painter = painterResource(
+                                        if (isFocusedAlbumPlaying) R.drawable.pause else R.drawable.play,
+                                    ),
+                                    contentDescription = if (isFocusedAlbumPlaying) "Pause" else "Play",
+                                    tint = brandAccent,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+
+                            Icon(
+                                painter = painterResource(R.drawable.skip_next),
+                                contentDescription = "Next",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clickable {
+                                        val next = (pagerState.currentPage + 1).coerceAtMost(deckAlbums.lastIndex)
+                                        coroutineScope.launch { pagerState.animateScrollToPage(next) }
+                                    },
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        ShimmerHost {
+                            Box(
+                                modifier = Modifier
+                                    .size(186.dp)
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .background(MaterialTheme.colorScheme.onSurface),
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            TextPlaceholder(
+                                height = 24.dp,
+                                modifier = Modifier.width(180.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(20.dp))
+                    }
+                }
+            }
+
+            // Ranked 1, 2, 3... chart cards row
+            item(key = "ranked_charts") {
+                if (isChartsLoading && rankedSongs.isEmpty()) {
+                    ShimmerHost {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        ) {
+                            repeat(3) {
+                                GridItemPlaceHolder()
+                            }
+                        }
+                    }
+                } else if (rankedSongs.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        itemsIndexed(
+                            items = rankedSongs,
+                            key = { _, song -> "chart_rank_${song.id}" },
+                        ) { index, song ->
+                            val isActive = song.id == mediaMetadata?.id
+                            RankedDiscoverCard(
+                                rank = index + 1,
+                                song = song,
+                                isActive = isActive && isPlaying,
+                                onClick = {
+                                    if (song.id == mediaMetadata?.id) {
+                                        playerConnection.player.togglePlayPause()
+                                    } else {
+                                        playerConnection.playQueue(
+                                            YouTubeQueue(
+                                                endpoint = WatchEndpoint(videoId = song.id),
+                                                preloadItem = song.toMediaMetadata(),
+                                            ),
+                                        )
                                     }
                                 },
                                 onLongClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     menuState.show {
-                                        YouTubeAlbumMenu(
-                                            albumItem = album,
+                                        YouTubeSongMenu(
+                                            song = song,
                                             navController = navController,
                                             onDismiss = menuState::dismiss,
                                         )
@@ -296,197 +464,41 @@ fun ExploreScreen(
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = focusedAlbum.artists?.joinToString { it.name }.orEmpty().ifBlank { "Nocturne Release" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = focusedAlbum.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = focusedAlbum.year?.let { "$it  •  Album" } ?: "New Release",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // Pill playback controls
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.skip_previous),
-                        contentDescription = "Previous",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clickable {
-                                val prev = (pagerState.currentPage - 1).coerceAtLeast(0)
-                                coroutineScope.launch { pagerState.animateScrollToPage(prev) }
-                            },
-                    )
-
-                    DashedPlaybackRing(
-                        isPlaying = isFocusedAlbumPlaying,
-                        ringColor = brandAccent,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                if (mediaMetadata?.album?.id == focusedAlbum.id) {
-                                    playerConnection.player.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(YouTubeAlbumRadio(focusedAlbum.playlistId))
-                                }
-                            },
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                if (isFocusedAlbumPlaying) R.drawable.pause else R.drawable.play,
-                            ),
-                            contentDescription = if (isFocusedAlbumPlaying) "Pause" else "Play",
-                            tint = brandAccent,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
-
-                    Icon(
-                        painter = painterResource(R.drawable.skip_next),
-                        contentDescription = "Next",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clickable {
-                                val next = (pagerState.currentPage + 1).coerceAtMost(deckAlbums.lastIndex)
-                                coroutineScope.launch { pagerState.animateScrollToPage(next) }
-                            },
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-            } else {
-                ShimmerHost {
-                    Box(
-                        modifier = Modifier
-                            .size(186.dp)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(MaterialTheme.colorScheme.onSurface),
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    TextPlaceholder(
-                        height = 24.dp,
-                        modifier = Modifier.width(180.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.height(20.dp))
-            }
-
-            // Ranked 1, 2, 3... chart cards row
-            if (isChartsLoading && rankedSongs.isEmpty()) {
-                ShimmerHost {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    ) {
-                        repeat(3) {
-                            GridItemPlaceHolder()
-                        }
-                    }
-                }
-            } else if (rankedSongs.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    itemsIndexed(
-                        items = rankedSongs,
-                        key = { _, song -> "chart_rank_${song.id}" },
-                    ) { index, song ->
-                        val isActive = song.id == mediaMetadata?.id
-                        RankedDiscoverCard(
-                            rank = index + 1,
-                            song = song,
-                            isActive = isActive && isPlaying,
-                            onClick = {
-                                if (song.id == mediaMetadata?.id) {
-                                    playerConnection.player.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(
-                                        YouTubeQueue(
-                                            endpoint = WatchEndpoint(videoId = song.id),
-                                            preloadItem = song.toMediaMetadata(),
-                                        ),
-                                    )
-                                }
-                            },
-                            onLongClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                menuState.show {
-                                    YouTubeSongMenu(
-                                        song = song,
-                                        navController = navController,
-                                        onDismiss = menuState::dismiss,
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
             }
 
             // Mood and genres below for complete exploration
             explorePage?.moodAndGenres?.let { moodAndGenres ->
-                Spacer(modifier = Modifier.height(20.dp))
-                NavigationTitle(
-                    title = stringResource(R.string.mood_and_genres),
-                    onClick = { navController.navigate("mood_and_genres") },
-                )
-                LazyHorizontalGrid(
-                    rows = GridCells.Fixed(4),
-                    contentPadding = PaddingValues(6.dp),
-                    modifier = Modifier.height((MoodAndGenresButtonHeight + 12.dp) * 4 + 12.dp),
-                ) {
-                    items(moodAndGenres) { genre ->
-                        MoodAndGenresButton(
-                            title = genre.title,
-                            onClick = {
-                                navController.navigate("youtube_browse/${genre.endpoint.browseId}?params=${genre.endpoint.params}")
-                            },
-                            modifier = Modifier
-                                .padding(6.dp)
-                                .width(180.dp),
+                item(key = "mood_and_genres") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(20.dp))
+                        NavigationTitle(
+                            title = stringResource(R.string.mood_and_genres),
+                            onClick = { navController.navigate("mood_and_genres") },
                         )
+                        LazyHorizontalGrid(
+                            rows = GridCells.Fixed(4),
+                            contentPadding = PaddingValues(6.dp),
+                            modifier = Modifier.height((MoodAndGenresButtonHeight + 12.dp) * 4 + 12.dp),
+                        ) {
+                            items(moodAndGenres) { genre ->
+                                MoodAndGenresButton(
+                                    title = genre.title,
+                                    onClick = {
+                                        navController.navigate("youtube_browse/${genre.endpoint.browseId}?params=${genre.endpoint.params}")
+                                    },
+                                    modifier = Modifier
+                                        .padding(6.dp)
+                                        .width(180.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            Spacer(
-                Modifier.height(
-                    LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding() + 24.dp,
-                ),
-            )
+            item(key = "discover_bottom_spacer") {
+                Spacer(modifier = Modifier.height(24.dp))
+            }
         }
     }
 }
@@ -550,19 +562,14 @@ private fun FannedAlbumDeckCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val thumbRequest = rememberNocturneThumbRequest(album.thumbnail, 186.dp)
     Box(
         modifier = Modifier
             .size(186.dp)
-            .shadow(
-                elevation = if (isFocused) 18.dp else 8.dp,
-                shape = RoundedCornerShape(28.dp),
-                ambientColor = Color(0x33000000),
-                spotColor = Color(0x44000000),
-            )
             .clip(RoundedCornerShape(28.dp))
             .border(
-                width = if (isFocused) 1.dp else 0.5.dp,
-                color = Color.White.copy(alpha = 0.35f),
+                width = if (isFocused) 1.5.dp else 0.75.dp,
+                color = if (isFocused) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.25f),
                 shape = RoundedCornerShape(28.dp),
             )
             .combinedClickable(
@@ -571,7 +578,7 @@ private fun FannedAlbumDeckCard(
             ),
     ) {
         AsyncImage(
-            model = album.thumbnail.toHighResThumbnail(),
+            model = thumbRequest,
             contentDescription = album.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -588,6 +595,9 @@ private fun RankedDiscoverCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val thumbRequest = rememberNocturneThumbRequest(song.thumbnail, 134.dp, 172.dp)
+    val artistsText = remember(song) { song.artists.joinToString { it.name } }
+
     Box(
         modifier = Modifier
             .width(134.dp)
@@ -599,7 +609,7 @@ private fun RankedDiscoverCard(
             ),
     ) {
         AsyncImage(
-            model = song.thumbnail.toHighResThumbnail(),
+            model = thumbRequest,
             contentDescription = song.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -608,15 +618,7 @@ private fun RankedDiscoverCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x55000000),
-                            Color.Transparent,
-                            Color(0xB3000000),
-                        ),
-                    ),
-                ),
+                .background(RankedCardScrim),
         )
 
         Text(
@@ -662,7 +664,7 @@ private fun RankedDiscoverCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = song.artists.joinToString { it.name },
+                text = artistsText,
                 color = Color.White.copy(alpha = 0.78f),
                 fontSize = 11.sp,
                 maxLines = 1,

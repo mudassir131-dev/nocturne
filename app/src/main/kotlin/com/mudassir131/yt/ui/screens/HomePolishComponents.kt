@@ -74,7 +74,6 @@ import com.mudassir131.yt.innertube.models.PlaylistItem
 import com.mudassir131.yt.innertube.models.SongItem
 import com.mudassir131.yt.innertube.models.WatchEndpoint
 import com.mudassir131.yt.innertube.models.YTItem
-import com.mudassir131.yt.innertube.toHighResThumbnail
 import com.mudassir131.yt.innertube.utils.completed
 import com.mudassir131.yt.models.MediaMetadata
 import com.mudassir131.yt.models.toMediaMetadata
@@ -85,6 +84,7 @@ import com.mudassir131.yt.ui.component.MenuState
 import com.mudassir131.yt.ui.component.NocturneIndigoSoft
 import com.mudassir131.yt.ui.component.NocturneWordmark
 import com.mudassir131.yt.ui.component.nocturneBrandAccent
+import com.mudassir131.yt.ui.component.rememberNocturneThumbRequest
 import com.mudassir131.yt.ui.menu.AddToPlaylistDialog
 import com.mudassir131.yt.ui.menu.SongMenu
 import com.mudassir131.yt.ui.menu.YouTubeAlbumMenu
@@ -92,11 +92,20 @@ import com.mudassir131.yt.ui.menu.YouTubePlaylistMenu
 import com.mudassir131.yt.ui.menu.YouTubeSongMenu
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class CuratedFeature(
     val category: String,
     val playlist: PlaylistItem,
+)
+
+private val CuratedCardScrim = Brush.verticalGradient(
+    listOf(Color(0x66000000), Color(0x22000000), Color(0xB3000000)),
+)
+
+private val DailyCardScrim = Brush.verticalGradient(
+    colors = listOf(Color.Transparent, Color(0x99000000)),
 )
 
 @Composable
@@ -107,7 +116,8 @@ fun HomePersonalizedHeader(
     avatarUrl: String? = null,
 ) {
     val brandAccent = nocturneBrandAccent()
-    val initial = name.firstOrNull()?.uppercaseChar()?.toString() ?: "N"
+    val initial = remember(name) { name.firstOrNull()?.uppercaseChar()?.toString() ?: "N" }
+    val avatarRequest = rememberNocturneThumbRequest(avatarUrl, 40.dp)
 
     Row(
         modifier = modifier
@@ -130,9 +140,9 @@ fun HomePersonalizedHeader(
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
-                if (!avatarUrl.isNullOrBlank()) {
+                if (avatarRequest != null) {
                     AsyncImage(
-                        model = avatarUrl,
+                        model = avatarRequest,
                         contentDescription = name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -216,7 +226,18 @@ fun CuratedTrendingCarousel(
 ) {
     if (features.isEmpty()) return
     val playerConnection = LocalPlayerConnection.current
+    val database = LocalDatabase.current
     val brandAccent = nocturneBrandAccent()
+
+    // Single shared Room flow for liked curated browseIds instead of per-card collectors
+    val likedBrowseIds by remember(database) {
+        database.playlistsByCreateDateAsc().map { playlists ->
+            playlists.mapNotNull { entry ->
+                val p = entry.playlist
+                if (p.bookmarkedAt != null) p.browseId else null
+            }.toSet()
+        }
+    }.collectAsState(initial = emptySet())
 
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -258,6 +279,7 @@ fun CuratedTrendingCarousel(
 
                 CuratedCard(
                     feature = feature,
+                    isFavorite = feature.playlist.id in likedBrowseIds,
                     onOpen = {
                         navController.navigate(
                             "curated/${feature.playlist.id}?category=${Uri.encode(feature.category)}" +
@@ -282,6 +304,7 @@ fun CuratedTrendingCarousel(
 @Composable
 private fun CuratedCard(
     feature: CuratedFeature,
+    isFavorite: Boolean,
     onOpen: () -> Unit,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
@@ -289,31 +312,33 @@ private fun CuratedCard(
     val context = LocalContext.current
     val database = LocalDatabase.current
     val scope = rememberCoroutineScope()
-    val dbPlaylist by database.playlistByBrowseId(feature.playlist.id).collectAsState(initial = null)
     var showAddDialog by rememberSaveable(feature.playlist.id) { mutableStateOf(false) }
-    val isFavorite = dbPlaylist?.playlist?.bookmarkedAt != null
 
-    AddToPlaylistDialog(
-        isVisible = showAddDialog,
-        onGetSong = { _ ->
-            val media = YouTube.playlist(feature.playlist.id).completed().getOrNull()
-                ?.songs.orEmpty().map { it.toMediaMetadata() }
-            database.transaction { media.forEach(::insert) }
-            media.map { it.id }
-        },
-        onDismiss = { showAddDialog = false },
-        onAddComplete = { count, _ ->
-            Toast.makeText(
-                context,
-                "$count song${if (count == 1) "" else "s"} added",
-                Toast.LENGTH_SHORT,
-            ).show()
-        },
-    )
+    if (showAddDialog) {
+        AddToPlaylistDialog(
+            isVisible = true,
+            onGetSong = { _ ->
+                val media = YouTube.playlist(feature.playlist.id).completed().getOrNull()
+                    ?.songs.orEmpty().map { it.toMediaMetadata() }
+                database.transaction { media.forEach(::insert) }
+                media.map { it.id }
+            },
+            onDismiss = { showAddDialog = false },
+            onAddComplete = { count, _ ->
+                Toast.makeText(
+                    context,
+                    "$count song${if (count == 1) "" else "s"} added",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+        )
+    }
 
     val palette = remember(feature.category, feature.playlist.title) {
         curatedPalette("${feature.category} ${feature.playlist.title}")
     }
+    val gradientBrush = remember(palette) { Brush.linearGradient(palette) }
+    val thumbRequest = rememberNocturneThumbRequest(feature.playlist.thumbnail, 278.dp, 152.dp)
 
     Surface(
         modifier = modifier
@@ -321,15 +346,15 @@ private fun CuratedCard(
             .clickable(onClick = onOpen),
         shape = RoundedCornerShape(24.dp),
         color = palette.first(),
-        tonalElevation = 2.dp,
+        tonalElevation = 1.dp,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.linearGradient(palette)),
+                .background(gradientBrush),
         ) {
             AsyncImage(
-                model = feature.playlist.thumbnail?.toHighResThumbnail(),
+                model = thumbRequest,
                 contentDescription = feature.playlist.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -338,15 +363,7 @@ private fun CuratedCard(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0x66000000),
-                                Color(0x22000000),
-                                Color(0xB3000000),
-                            ),
-                        ),
-                    ),
+                    .background(CuratedCardScrim),
             )
 
             Text(
@@ -373,8 +390,9 @@ private fun CuratedCard(
                     contentDescription = if (isFavorite) "Remove favorite" else "Favorite collection",
                     onClick = {
                         scope.launch(Dispatchers.IO) {
+                            val existing = database.getPlaylistById(feature.playlist.id)
                             database.transaction {
-                                val current = dbPlaylist?.playlist
+                                val current = existing?.playlist
                                 if (current == null) {
                                     insert(
                                         PlaylistEntity(
@@ -480,7 +498,8 @@ fun BlastTodaySection(
     scope: CoroutineScope,
     modifier: Modifier = Modifier,
 ) {
-    if (items.isEmpty()) return
+    val displayItems = remember(items) { items.distinctBy { it.id }.take(12) }
+    if (displayItems.isEmpty()) return
     val brandAccent = nocturneBrandAccent()
     val ringColors = remember {
         listOf(Color(0xFFC88719), Color(0xFF17171F), Color(0xFF423C8C), Color(0xFF1F6E5D))
@@ -501,7 +520,7 @@ fun BlastTodaySection(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(
-                items = items.distinctBy { it.id }.take(12),
+                items = displayItems,
                 key = { _, item -> "blast_${item.id}" },
             ) { index, item ->
                 val ringColor = ringColors[index % ringColors.size]
@@ -516,52 +535,59 @@ fun BlastTodaySection(
                     is SongItem -> "TRENDING TRACK"
                     is ArtistItem -> "FEATURED ARTIST"
                 }
-                val subtitleText = when (item) {
-                    is PlaylistItem -> item.author?.name ?: item.songCountText ?: "Curated on Nocturne"
-                    is AlbumItem -> item.artists?.joinToString { it.name } ?: "Album"
-                    is SongItem -> item.artists.joinToString { it.name }
-                    is ArtistItem -> "Artist Radio"
-                }
-
-                val openOrPlay: () -> Unit = {
+                val subtitleText = remember(item) {
                     when (item) {
-                        is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                        is AlbumItem -> navController.navigate("album/${item.id}")
-                        is ArtistItem -> navController.navigate("artist/${item.id}")
-                        is SongItem -> {
-                            if (isItemActive) {
-                                playerConnection.player.togglePlayPause()
-                            } else {
-                                playerConnection.playQueue(
-                                    YouTubeQueue(
-                                        endpoint = WatchEndpoint(videoId = item.id),
-                                        preloadItem = item.toMediaMetadata(),
-                                    ),
-                                )
+                        is PlaylistItem -> item.author?.name ?: item.songCountText ?: "Curated on Nocturne"
+                        is AlbumItem -> item.artists?.joinToString { it.name } ?: "Album"
+                        is SongItem -> item.artists.joinToString { it.name }
+                        is ArtistItem -> "Artist Radio"
+                    }
+                }
+                val thumbRequest = rememberNocturneThumbRequest(item.thumbnail, 90.dp)
+
+                val openOrPlay = remember(item, isItemActive) {
+                    {
+                        when (item) {
+                            is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                            is AlbumItem -> navController.navigate("album/${item.id}")
+                            is ArtistItem -> navController.navigate("artist/${item.id}")
+                            is SongItem -> {
+                                if (isItemActive) {
+                                    playerConnection.player.togglePlayPause()
+                                } else {
+                                    playerConnection.playQueue(
+                                        YouTubeQueue(
+                                            endpoint = WatchEndpoint(videoId = item.id),
+                                            preloadItem = item.toMediaMetadata(),
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                val playAction: () -> Unit = {
-                    when (item) {
-                        is PlaylistItem -> item.playEndpoint?.let {
-                            playerConnection.playQueue(YouTubeQueue(it))
-                        } ?: navController.navigate("online_playlist/${item.id}")
-                        is AlbumItem -> playerConnection.playQueue(YouTubeAlbumRadio(item.playlistId))
-                        is ArtistItem -> item.radioEndpoint?.let {
-                            playerConnection.playQueue(YouTubeQueue(it))
-                        } ?: navController.navigate("artist/${item.id}")
-                        is SongItem -> {
-                            if (isItemActive) {
-                                playerConnection.player.togglePlayPause()
-                            } else {
-                                playerConnection.playQueue(
-                                    YouTubeQueue(
-                                        endpoint = WatchEndpoint(videoId = item.id),
-                                        preloadItem = item.toMediaMetadata(),
-                                    ),
-                                )
+                val playAction = remember(item, isItemActive) {
+                    {
+                        when (item) {
+                            is PlaylistItem -> item.playEndpoint?.let {
+                                playerConnection.playQueue(YouTubeQueue(it))
+                            } ?: navController.navigate("online_playlist/${item.id}")
+                            is AlbumItem -> playerConnection.playQueue(YouTubeAlbumRadio(item.playlistId))
+                            is ArtistItem -> item.radioEndpoint?.let {
+                                playerConnection.playQueue(YouTubeQueue(it))
+                            } ?: navController.navigate("artist/${item.id}")
+                            is SongItem -> {
+                                if (isItemActive) {
+                                    playerConnection.player.togglePlayPause()
+                                } else {
+                                    playerConnection.playQueue(
+                                        YouTubeQueue(
+                                            endpoint = WatchEndpoint(videoId = item.id),
+                                            preloadItem = item.toMediaMetadata(),
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
@@ -606,7 +632,7 @@ fun BlastTodaySection(
                                 .clip(CircleShape),
                         ) {
                             AsyncImage(
-                                model = item.thumbnail?.toHighResThumbnail(),
+                                model = thumbRequest,
                                 contentDescription = item.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
@@ -746,7 +772,8 @@ fun PlaylistOfTheDaySection(
     haptic: HapticFeedback,
     modifier: Modifier = Modifier,
 ) {
-    if (songs.isEmpty()) return
+    val displaySongs = remember(songs) { songs.distinctBy { it.id }.take(12) }
+    if (displaySongs.isEmpty()) return
     val brandAccent = nocturneBrandAccent()
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -764,7 +791,7 @@ fun PlaylistOfTheDaySection(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(
-                items = songs.distinctBy { it.id }.take(12),
+                items = displaySongs,
                 key = { _, song -> "daily_${song.id}" },
             ) { index, song ->
                 val isActive = song.id == mediaMetadata?.id
@@ -773,6 +800,8 @@ fun PlaylistOfTheDaySection(
                     index % 3 == 2 -> "Mix"
                     else -> "Song"
                 }
+                val thumbRequest = rememberNocturneThumbRequest(song.song.thumbnailUrl, 168.dp)
+                val artistsText = remember(song) { song.artists.joinToString { it.name } }
 
                 Box(
                     modifier = Modifier
@@ -799,7 +828,7 @@ fun PlaylistOfTheDaySection(
                         ),
                 ) {
                     AsyncImage(
-                        model = song.song.thumbnailUrl?.toHighResThumbnail(),
+                        model = thumbRequest,
                         contentDescription = song.song.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -808,11 +837,7 @@ fun PlaylistOfTheDaySection(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(Color.Transparent, Color(0x99000000)),
-                                ),
-                            ),
+                            .background(DailyCardScrim),
                     )
 
                     Box(
@@ -865,7 +890,7 @@ fun PlaylistOfTheDaySection(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = song.artists.joinToString { it.name },
+                            text = artistsText,
                             color = Color.White.copy(alpha = 0.8f),
                             fontSize = 11.sp,
                             maxLines = 1,

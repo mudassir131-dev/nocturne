@@ -108,15 +108,10 @@ fun FloatingNavigationToolbar(
             modifier = Modifier
                 .weight(1f)
                 .height(58.dp)
-                .shadow(
-                    elevation = 16.dp,
-                    shape = CircleShape,
-                    ambientColor = Color(0x28000000),
-                    spotColor = Color(0x30000000),
-                )
                 .border(1.dp, glassBorderColor, CircleShape),
             shape = CircleShape,
             color = toolbarContainerColor,
+            shadowElevation = 10.dp,
             tonalElevation = 0.dp,
         ) {
             Row(
@@ -291,13 +286,8 @@ fun FloatingNavigationToolbar(
                 },
                 modifier = Modifier
                     .size(58.dp)
-                    .shadow(
-                        elevation = 16.dp,
-                        shape = CircleShape,
-                        ambientColor = Color(0x28000000),
-                        spotColor = Color(0x30000000),
-                    )
                     .border(1.dp, glassBorderColor, CircleShape),
+                shadowElevation = 10.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

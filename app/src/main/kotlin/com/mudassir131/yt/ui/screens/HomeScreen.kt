@@ -73,7 +73,6 @@ import com.mudassir131.yt.playback.queues.LocalAlbumRadio
 import com.mudassir131.yt.playback.queues.YouTubeAlbumRadio
 import com.mudassir131.yt.playback.queues.YouTubeQueue
 import com.mudassir131.yt.ui.component.ChipsRow
-import com.mudassir131.yt.ui.component.AutoHidingRootScaffold
 import com.mudassir131.yt.ui.component.NocturneDynamicScreen
 import com.mudassir131.yt.ui.component.HideOnScrollFAB
 import com.mudassir131.yt.ui.component.LocalBottomSheetPageState
@@ -83,6 +82,7 @@ import com.mudassir131.yt.ui.utils.SnapLayoutInfoProvider
 import com.mudassir131.yt.utils.rememberPreference
 import com.mudassir131.yt.viewmodels.HomeViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -162,6 +162,7 @@ fun HomeScreen(
 
     LaunchedEffect(Unit) {
         snapshotFlow { lazylistState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .distinctUntilChanged()
             .collect { lastVisibleIndex ->
                 val len = lazylistState.layoutInfo.totalItemsCount
                 if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
@@ -189,24 +190,6 @@ fun HomeScreen(
 
 
     NocturneDynamicScreen(disableBlur = disableBlur) {
-        AutoHidingRootScaffold(
-            header = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HomePersonalizedHeader(
-                        name = displayName,
-                        navController = navController,
-                        avatarUrl = url,
-                    )
-                    if (showHomeCategoryChips) {
-                        ChipsRow(
-                            chips = homePage?.chips.orEmpty().map { it to it.title },
-                            currentValue = selectedChip,
-                            onValueUpdate = { viewModel.toggleChip(it) },
-                        )
-                    }
-                }
-            },
-        ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -231,12 +214,28 @@ fun HomeScreen(
                 state = lazylistState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
             ) {
+                item(key = "home_header") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HomePersonalizedHeader(
+                            name = displayName,
+                            navController = navController,
+                            avatarUrl = url,
+                        )
+                        if (showHomeCategoryChips) {
+                            ChipsRow(
+                                chips = homePage?.chips.orEmpty().map { it to it.title },
+                                currentValue = selectedChip,
+                                onValueUpdate = { viewModel.toggleChip(it) },
+                            )
+                        }
+                    }
+                }
+
                 if (curatedFeatures.isNotEmpty()) {
                     item(key = "curated_trending") {
                         CuratedTrendingCarousel(
                             features = curatedFeatures,
                             navController = navController,
-                            modifier = Modifier.animateItem(),
                         )
                         Spacer(modifier = Modifier.height(22.dp))
                     }
@@ -253,7 +252,6 @@ fun HomeScreen(
                             menuState = menuState,
                             haptic = haptic,
                             scope = scope,
-                            modifier = Modifier.animateItem(),
                         )
                         Spacer(modifier = Modifier.height(22.dp))
                     }
@@ -269,7 +267,6 @@ fun HomeScreen(
                             playerConnection = playerConnection,
                             menuState = menuState,
                             haptic = haptic,
-                            modifier = Modifier.animateItem(),
                         )
                         Spacer(modifier = Modifier.height(22.dp))
                     }
@@ -283,7 +280,6 @@ fun HomeScreen(
                             playerConnection = playerConnection,
                             menuState = menuState,
                             haptic = haptic,
-                            modifier = Modifier.animateItem(),
                         )
                     }
 
@@ -296,20 +292,18 @@ fun HomeScreen(
                             playerConnection = playerConnection,
                             menuState = menuState,
                             haptic = haptic,
-                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
 
             keepListening?.takeIf { it.isNotEmpty() }?.let { items ->
-                item {
+                item(key = "keep_listening_title") {
                     NavigationTitle(
                         title = stringResource(R.string.keep_listening),
-                        modifier = Modifier.animateItem()
                     )
                 }
 
-                item {
+                item(key = "keep_listening_row") {
                     KeepListeningSection(
                         keepListening = items,
                         mediaMetadata = mediaMetadata,
@@ -337,14 +331,13 @@ fun HomeScreen(
             )
 
             forgottenFavorites?.takeIf { it.isNotEmpty() }?.let { favorites ->
-                item {
+                item(key = "forgotten_favorites_title") {
                     NavigationTitle(
                         title = stringResource(R.string.forgotten_favorites),
-                        modifier = Modifier.animateItem()
                     )
                 }
 
-                item {
+                item(key = "forgotten_favorites_row") {
                     ForgottenFavoritesSection(
                         forgottenFavorites = favorites,
                         mediaMetadata = mediaMetadata,
@@ -371,10 +364,10 @@ fun HomeScreen(
                 scope = scope
             )
 
-            homePage?.sections?.forEach { section ->
+            homePage?.sections?.forEachIndexed { sectionIndex, section ->
                 val isQuickPicksSection = section.title?.contains("Quick picks", ignoreCase = true) == true
                 if (isQuickPicksSection && quickPicks?.isNotEmpty() == true) {
-                    return@forEach
+                    return@forEachIndexed
                 }
 
                 val isCommunity = section.title?.contains("community", ignoreCase = true) == true ||
@@ -383,7 +376,7 @@ fun HomeScreen(
                     section.items.all { it is com.mudassir131.yt.innertube.models.PlaylistItem }
 
                 if (isCommunity) {
-                    item {
+                    item(key = "community_${sectionIndex}_${section.title}") {
                         CommunityPlaylistsSection(
                             section = section,
                             mediaMetadata = mediaMetadata,
@@ -393,19 +386,17 @@ fun HomeScreen(
                             menuState = menuState,
                             haptic = haptic,
                             scope = scope,
-                            modifier = Modifier.animateItem()
                         )
                     }
                 } else {
-                    item {
+                    item(key = "section_title_${sectionIndex}_${section.title}") {
                         HomePageSectionTitle(
                             section = section,
                             navController = navController,
-                            modifier = Modifier.animateItem()
                         )
                     }
 
-                    item {
+                    item(key = "section_content_${sectionIndex}_${section.title}") {
                         HomePageSectionContent(
                             section = section,
                             mediaMetadata = mediaMetadata,
@@ -427,7 +418,7 @@ fun HomeScreen(
             }
 
             forYouSuggestions?.takeIf { it.isNotEmpty() }?.let { suggestions ->
-                item {
+                item(key = "for_you_section") {
                     ForYouSection(
                         suggestions = suggestions,
                         mediaMetadata = mediaMetadata,
@@ -436,20 +427,18 @@ fun HomeScreen(
                         playerConnection = playerConnection,
                         menuState = menuState,
                         haptic = haptic,
-                        modifier = Modifier.animateItem()
                     )
                 }
             }
 
             explorePage?.moodAndGenres?.let { genres ->
-                item {
+                item(key = "mood_genres_title") {
                     NavigationTitle(
                         title = stringResource(R.string.mood_and_genres),
                         onClick = { navController.navigate("mood_and_genres") },
-                        modifier = Modifier.animateItem()
                     )
                 }
-                item {
+                item(key = "mood_genres_row") {
                     MoodAndGenresSection(
                         moodAndGenres = genres,
                         navController = navController
@@ -539,7 +528,6 @@ fun HomeScreen(
                     }
                 }
             }
-        }
         }
     }
 }
