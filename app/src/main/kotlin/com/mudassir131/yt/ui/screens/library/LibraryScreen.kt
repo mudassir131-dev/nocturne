@@ -8,15 +8,26 @@ package com.mudassir131.yt.ui.screens.library
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,9 +38,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import com.mudassir131.yt.LocalDatabase
 import com.mudassir131.yt.R
@@ -38,22 +56,20 @@ import com.mudassir131.yt.constants.DisableBlurKey
 import com.mudassir131.yt.constants.LibraryFilter
 import com.mudassir131.yt.constants.PlaylistTagsFilterKey
 import com.mudassir131.yt.constants.ShowTagsInLibraryKey
-import com.mudassir131.yt.ui.component.AnimatedHeaderAction
-import com.mudassir131.yt.ui.component.ChipsRow
 import com.mudassir131.yt.ui.component.CreatePlaylistDialog
 import com.mudassir131.yt.ui.component.NocturneDynamicScreen
+import com.mudassir131.yt.ui.component.NocturneWordmark
 import com.mudassir131.yt.ui.component.PlaylistActionChoiceDialog
 import com.mudassir131.yt.ui.component.PlaylistImportDialog
-import com.mudassir131.yt.ui.component.RootScreenHeader
 import com.mudassir131.yt.ui.component.SpotifyPlaylistImportDialog
 import com.mudassir131.yt.ui.component.TagsFilterChips
+import com.mudassir131.yt.ui.component.nocturneBrandAccent
 import com.mudassir131.yt.utils.PlaylistImporter
 import com.mudassir131.yt.utils.rememberEnumPreference
 import com.mudassir131.yt.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStreamReader
 
 @Composable
 fun LibraryScreen(navController: NavController) {
@@ -175,18 +191,6 @@ fun LibraryScreen(navController: NavController) {
 
     val selectedPrimaryFilter =
         if (filterType == LibraryFilter.LIBRARY) LibraryFilter.PLAYLISTS else filterType
-    val primaryFilters = @Composable {
-        ChipsRow(
-            chips = listOf(
-                LibraryFilter.PLAYLISTS to stringResource(R.string.filter_playlists),
-                LibraryFilter.SONGS to stringResource(R.string.filter_songs),
-                LibraryFilter.ALBUMS to stringResource(R.string.filter_albums),
-                LibraryFilter.ARTISTS to stringResource(R.string.filter_artists),
-            ),
-            currentValue = selectedPrimaryFilter,
-            onValueUpdate = { filterType = it },
-        )
-    }
     val filterContent = @Composable {
         if (showTagsInLibrary) {
             TagsFilterChips(
@@ -200,7 +204,7 @@ fun LibraryScreen(navController: NavController) {
                     }
                     onSelectedTagsFilterChange(newTags.joinToString(","))
                 },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
         }
     }
@@ -211,19 +215,20 @@ fun LibraryScreen(navController: NavController) {
                 .fillMaxSize()
                 .statusBarsPadding(),
         ) {
-            Column(Modifier.fillMaxWidth()) {
-                RootScreenHeader(
-                    title = stringResource(R.string.filter_library),
-                    action = {
-                        AnimatedHeaderAction(
-                            icon = R.drawable.settings,
-                            contentDescription = "Settings",
-                            onClick = { navController.navigate("settings") },
-                        )
-                    },
-                )
-                primaryFilters()
-            }
+            NocturneLibraryHeader(
+                onCreateOrImportClick = { showChoiceDialog = true },
+                onBroadcastClick = { navController.navigate("broadcast") },
+                onSettingsClick = { navController.navigate("settings") },
+            )
+
+            LibraryFilterPillBar(
+                selectedFilter = selectedPrimaryFilter,
+                onSelectFilter = { filterType = it },
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -245,6 +250,161 @@ fun LibraryScreen(navController: NavController) {
                     LibraryFilter.ARTISTS -> LibraryArtistsScreen(
                         navController,
                         { filterType = LibraryFilter.PLAYLISTS },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NocturneLibraryHeader(
+    onCreateOrImportClick: () -> Unit,
+    onBroadcastClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+) {
+    val brandAccent = nocturneBrandAccent()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(onClick = onCreateOrImportClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.add),
+                contentDescription = stringResource(R.string.create_playlist),
+                tint = brandAccent,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            NocturneWordmark(
+                fontSize = 27.sp,
+                color = brandAccent,
+            )
+            Text(
+                text = stringResource(R.string.filter_library).uppercase(),
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = onBroadcastClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.broadcast),
+                    contentDescription = "Announcements",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(19.dp),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-8).dp, y = 8.dp)
+                        .background(brandAccent, CircleShape),
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = onSettingsClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.settings),
+                    contentDescription = "Settings",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryFilterPillBar(
+    selectedFilter: LibraryFilter,
+    onSelectFilter: (LibraryFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val brandAccent = nocturneBrandAccent()
+    val tabs = remember {
+        listOf(
+            LibraryFilter.PLAYLISTS to R.string.filter_playlists,
+            LibraryFilter.SONGS to R.string.filter_songs,
+            LibraryFilter.ALBUMS to R.string.filter_albums,
+            LibraryFilter.ARTISTS to R.string.filter_artists,
+        )
+    }
+
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { (filter, labelRes) ->
+                val selected = selectedFilter == filter
+                val pillColor = when {
+                    !selected -> Color.Transparent
+                    isDark -> MaterialTheme.colorScheme.primaryContainer
+                    else -> Color.White
+                }
+                val textColor = when {
+                    !selected -> MaterialTheme.colorScheme.onSurfaceVariant
+                    isDark -> MaterialTheme.colorScheme.onPrimaryContainer
+                    else -> brandAccent
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .background(pillColor)
+                        .clickable { onSelectFilter(filter) }
+                        .padding(vertical = 9.dp, horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        color = textColor,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

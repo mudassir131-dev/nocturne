@@ -54,16 +54,24 @@ class GlassmorphismState(
         get() = isBatteryLow || isFpsLow || isLowEndDevice
 }
 
-val LocalGlassmorphismState = staticCompositionLocalOf<GlassmorphismState?> { null }
+val LocalGlassmorphismState = compositionLocalOf<GlassmorphismState?> { null }
 
 @Composable
 fun ProvideGlassmorphismState(content: @Composable () -> Unit) {
-    val context = LocalContext.current
     val isBatterySaver = rememberBatterySaverState()
     val batteryLevel = rememberBatteryLevelState()
     val isLowEndDevice = rememberLowEndDeviceState()
     val ramGb = rememberRamGb()
-    val fps = rememberFpsState()
+    val glassEffectsMode by rememberEnumPreference(
+        key = GlassEffectsKey,
+        defaultValue = GlassEffectsMode.DISABLED
+    )
+    // Only sample FPS when glass effects are actually enabled; quantize to avoid tree recompositions
+    val fps = if (glassEffectsMode != GlassEffectsMode.DISABLED) {
+        rememberFpsState()
+    } else {
+        60f
+    }
     val (pureBlackEnabled) = rememberPreference(key = PureBlackKey, defaultValue = true)
     val (darkMode) = rememberEnumPreference(key = DarkModeKey, defaultValue = DarkMode.AUTO)
     val isSystemInDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
@@ -169,21 +177,26 @@ fun rememberRamGb(): Float {
 
 @Composable
 fun rememberFpsState(): Float {
-    var fps by remember { mutableStateOf(60f) }
+    var quantizedFps by remember { mutableStateOf(60f) }
     LaunchedEffect(Unit) {
         var frameCount = 0
-        var lastFrameTimeNanos = System.nanoTime()
-        var periodStartNanos = lastFrameTimeNanos
-        val updateIntervalFrames = 30 // update twice a second at 60fps
-        
+        var periodStartNanos = System.nanoTime()
+        val sampleWindowNanos = 2_000_000_000L
+
         while (isActive) {
             withFrameNanos { frameTimeNanos ->
                 frameCount++
-                if (frameCount >= updateIntervalFrames) {
-                    val elapsedNanos = frameTimeNanos - periodStartNanos
-                    if (elapsedNanos > 0) {
-                        val averageFrameDurationNanos = elapsedNanos.toFloat() / frameCount
-                        fps = 1_000_000_000f / averageFrameDurationNanos
+                val elapsedNanos = frameTimeNanos - periodStartNanos
+                if (elapsedNanos >= sampleWindowNanos) {
+                    val avgFps = (frameCount * 1_000_000_000f) / elapsedNanos.toFloat()
+                    // Quantize with hysteresis so minor frame-rate fluctuations never trigger recompositions
+                    val nextFps = when {
+                        avgFps < 48f -> 45f
+                        avgFps > 56f -> 60f
+                        else -> quantizedFps
+                    }
+                    if (nextFps != quantizedFps) {
+                        quantizedFps = nextFps
                     }
                     frameCount = 0
                     periodStartNanos = frameTimeNanos
@@ -191,7 +204,7 @@ fun rememberFpsState(): Float {
             }
         }
     }
-    return fps
+    return quantizedFps
 }
 
 fun filterGreenYellowHues(color: Color): Color {
