@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -173,6 +174,8 @@ fun AutoHidingRootScaffold(
     val density = LocalDensity.current
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
 
+    val statusBarPx = with(density) { WindowInsets.statusBars.getTop(density) }
+
     val playerInsets = LocalPlayerAwareWindowInsets.current
     val compactInsets = playerInsets.only(
         WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
@@ -181,6 +184,7 @@ fun AutoHidingRootScaffold(
     Layout(
         modifier = modifier
             .fillMaxSize()
+            .clipToBounds()
             .nestedScroll(state.nestedScrollConnection),
         content = {
             Surface(
@@ -209,11 +213,12 @@ fun AutoHidingRootScaffold(
         val visibleHeaderHeight =
             (headerPlaceable.height + state.offsetPx.roundToInt())
                 .coerceIn(0, headerPlaceable.height)
-        val safeContentTop = maxOf(visibleHeaderHeight, with(density) { statusBarHeight.roundToPx() })
+        val safeContentTop = maxOf(visibleHeaderHeight, statusBarPx)
+        // Measure content with a constant height so header collapse/reveal only updates placement
         val contentPlaceable = measurables[1].measure(
             constraints.copy(
                 minHeight = 0,
-                maxHeight = (constraints.maxHeight - safeContentTop).coerceAtLeast(0),
+                maxHeight = (constraints.maxHeight - statusBarPx).coerceAtLeast(0),
             ),
         )
 

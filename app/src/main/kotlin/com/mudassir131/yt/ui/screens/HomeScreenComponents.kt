@@ -175,10 +175,11 @@ fun QuickPicksSection(
                 )
         ) {
             AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(song.song.thumbnailUrl?.toHighResThumbnail())
-                    .crossfade(true)
-                    .build(),
+                model = com.mudassir131.yt.ui.component.rememberNocturneThumbRequest(
+                    url = song.song.thumbnailUrl,
+                    widthDp = 250.dp,
+                    heightDp = 290.dp,
+                ),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

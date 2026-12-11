@@ -1,10 +1,7 @@
 /*
  * Nocturne - by Mudassir
-
  * Licensed Under GPL-3.0
  */
-
-
 
 package com.mudassir131.yt.ui.screens.library
 
@@ -13,82 +10,70 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
-import com.mudassir131.yt.utils.PlaylistImporter
-import java.io.InputStreamReader
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.TextUnitType
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
-import androidx.palette.graphics.Palette
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.toBitmap
-import com.mudassir131.yt.ui.theme.PlayerColorExtractor
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.mudassir131.yt.innertube.utils.parseCookieString
+import com.mudassir131.yt.LocalDatabase
 import com.mudassir131.yt.LocalPlayerAwareWindowInsets
 import com.mudassir131.yt.R
 import com.mudassir131.yt.constants.CONTENT_TYPE_HEADER
@@ -96,42 +81,53 @@ import com.mudassir131.yt.constants.CONTENT_TYPE_PLAYLIST
 import com.mudassir131.yt.constants.GridItemSize
 import com.mudassir131.yt.constants.GridItemsSizeKey
 import com.mudassir131.yt.constants.GridThumbnailHeight
-import com.mudassir131.yt.constants.InnerTubeCookieKey
 import com.mudassir131.yt.constants.LibraryViewType
+import com.mudassir131.yt.constants.NewNavbarKey
 import com.mudassir131.yt.constants.PlaylistSortDescendingKey
 import com.mudassir131.yt.constants.PlaylistSortType
 import com.mudassir131.yt.constants.PlaylistSortTypeKey
+import com.mudassir131.yt.constants.PlaylistTagsFilterKey
 import com.mudassir131.yt.constants.PlaylistViewTypeKey
-import com.mudassir131.yt.constants.ShowLikedPlaylistKey
-import com.mudassir131.yt.constants.ShowDownloadedPlaylistKey
-import com.mudassir131.yt.constants.ShowTopPlaylistKey
 import com.mudassir131.yt.constants.ShowCachedPlaylistKey
+import com.mudassir131.yt.constants.ShowDownloadedPlaylistKey
+import com.mudassir131.yt.constants.ShowLikedPlaylistKey
+import com.mudassir131.yt.constants.ShowTopPlaylistKey
 import com.mudassir131.yt.constants.UseNewLibraryDesignKey
 import com.mudassir131.yt.constants.YtmSyncKey
-import com.mudassir131.yt.constants.DisableBlurKey
-import com.mudassir131.yt.constants.PlaylistTagsFilterKey
 import com.mudassir131.yt.db.entities.Playlist
 import com.mudassir131.yt.db.entities.PlaylistEntity
+import com.mudassir131.yt.extensions.move
 import com.mudassir131.yt.ui.component.CreatePlaylistDialog
 import com.mudassir131.yt.ui.component.HideOnScrollFAB
 import com.mudassir131.yt.ui.component.LibraryPlaylistGridItem
 import com.mudassir131.yt.ui.component.LibraryPlaylistListItem
+import com.mudassir131.yt.ui.component.LocalMenuState
+import com.mudassir131.yt.ui.component.PlaylistActionChoiceDialog
+import com.mudassir131.yt.ui.component.PlaylistImportDialog
+import com.mudassir131.yt.ui.component.SortHeader
+import com.mudassir131.yt.ui.component.SpotifyPlaylistImportDialog
+import com.mudassir131.yt.ui.component.SpotifyWaveGlyph
+import com.mudassir131.yt.ui.component.nocturneBrandAccent
 import com.mudassir131.yt.ui.utils.LocalListItemShape
 import com.mudassir131.yt.ui.utils.getGroupShape
-import com.mudassir131.yt.ui.component.LocalMenuState
-import com.mudassir131.yt.ui.component.PlaylistGridItem
-import com.mudassir131.yt.ui.component.PlaylistListItem
-import com.mudassir131.yt.ui.component.SortHeader
+import com.mudassir131.yt.utils.PlaylistImporter
 import com.mudassir131.yt.utils.rememberEnumPreference
 import com.mudassir131.yt.utils.rememberPreference
 import com.mudassir131.yt.viewmodels.LibraryPlaylistsViewModel
-import com.mudassir131.yt.LocalDatabase
-import com.mudassir131.yt.extensions.move
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+
+private data class NocturneCollectionCardModel(
+    val playlist: Playlist,
+    val route: String,
+    val tag: String,
+    val iconRes: Int,
+    val accentColor: Color,
+    val subtitle: String,
+)
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -143,40 +139,40 @@ fun LibraryPlaylistsScreen(
     allowSyncing: Boolean = true,
 ) {
     val menuState = LocalMenuState.current
-    val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
-
     val coroutineScope = rememberCoroutineScope()
 
     var viewType by rememberEnumPreference(PlaylistViewTypeKey, LibraryViewType.GRID)
     val (sortType, onSortTypeChange) = rememberEnumPreference(
         PlaylistSortTypeKey,
-        PlaylistSortType.CUSTOM
+        PlaylistSortType.CUSTOM,
     )
     val (sortDescending, onSortDescendingChange) = rememberPreference(
         PlaylistSortDescendingKey,
-        true
+        true,
     )
     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
     val useNewLibraryDesign by rememberPreference(UseNewLibraryDesignKey, false)
+    val (newNavbar) = rememberPreference(NewNavbarKey, defaultValue = true)
 
-
-    val (selectedTagsFilter, onSelectedTagsFilterChange) = rememberPreference(PlaylistTagsFilterKey, "")
+    val (selectedTagsFilter) = rememberPreference(PlaylistTagsFilterKey, "")
     val selectedTagIds = remember(selectedTagsFilter) {
         selectedTagsFilter.split(",").filter { it.isNotBlank() }.toSet()
     }
     val database = LocalDatabase.current
     val filteredPlaylistIds by database.playlistIdsByTags(
-        if (selectedTagIds.isEmpty()) emptyList() else selectedTagIds.toList()
+        if (selectedTagIds.isEmpty()) emptyList() else selectedTagIds.toList(),
     ).collectAsState(initial = emptyList())
 
     val playlists by viewModel.allPlaylists.collectAsState()
 
-    val visiblePlaylists = playlists.filter { playlist ->
-        val name = playlist.playlist.name ?: ""
-        val matchesName = !name.contains("episode", ignoreCase = true)
-        val matchesTags = selectedTagIds.isEmpty() || playlist.id in filteredPlaylistIds
-        matchesName && matchesTags
+    val visiblePlaylists = remember(playlists, filteredPlaylistIds, selectedTagIds) {
+        playlists.filter { playlist ->
+            val name = playlist.playlist.name ?: ""
+            val matchesName = !name.contains("episode", ignoreCase = true)
+            val matchesTags = selectedTagIds.isEmpty() || playlist.id in filteredPlaylistIds
+            matchesName && matchesTags
+        }
     }
 
     val topSize by viewModel.topValue.collectAsState(initial = 50)
@@ -188,43 +184,28 @@ fun LibraryPlaylistsScreen(
 
     val likedPlaylist = remember(likedPlaylistName) {
         Playlist(
-            playlist = PlaylistEntity(
-                id = "auto_playlist_liked",
-                name = likedPlaylistName
-            ),
+            playlist = PlaylistEntity(id = "auto_playlist_liked", name = likedPlaylistName),
             songCount = 0,
             songThumbnails = emptyList(),
         )
     }
-
     val downloadPlaylist = remember(offlinePlaylistName) {
         Playlist(
-            playlist = PlaylistEntity(
-                id = "auto_playlist_offline",
-                name = offlinePlaylistName
-            ),
+            playlist = PlaylistEntity(id = "auto_playlist_offline", name = offlinePlaylistName),
             songCount = 0,
             songThumbnails = emptyList(),
         )
     }
-
     val topPlaylist = remember(topPlaylistPrefix, topSize) {
         Playlist(
-            playlist = PlaylistEntity(
-                id = "auto_playlist_top",
-                name = "$topPlaylistPrefix $topSize"
-            ),
+            playlist = PlaylistEntity(id = "auto_playlist_top", name = "$topPlaylistPrefix $topSize"),
             songCount = 0,
             songThumbnails = emptyList(),
         )
     }
-
     val cachePlaylist = remember(cachedPlaylistName) {
         Playlist(
-            playlist = PlaylistEntity(
-                id = "auto_playlist_cached",
-                name = cachedPlaylistName
-            ),
+            playlist = PlaylistEntity(id = "auto_playlist_cached", name = cachedPlaylistName),
             songCount = 0,
             songThumbnails = emptyList(),
         )
@@ -235,12 +216,51 @@ fun LibraryPlaylistsScreen(
     val (showTop) = rememberPreference(ShowTopPlaylistKey, true)
     val (showCached) = rememberPreference(ShowCachedPlaylistKey, true)
 
-    val autoPlaylists = remember(showLiked, showDownloaded, showTop, showCached, likedPlaylist, downloadPlaylist, topPlaylist, cachePlaylist, topSize) {
+    val collections = remember(
+        showLiked, showDownloaded, showTop, showCached,
+        likedPlaylist, downloadPlaylist, topPlaylist, cachePlaylist, topSize,
+    ) {
         listOfNotNull(
-            if (showLiked) (likedPlaylist to "auto_playlist/liked") else null,
-            if (showDownloaded) (downloadPlaylist to "auto_playlist/downloaded") else null,
-            if (showTop) (topPlaylist to "top_playlist/$topSize") else null,
-            if (showCached) (cachePlaylist to "cache_playlist/cached") else null,
+            if (showLiked) {
+                NocturneCollectionCardModel(
+                    playlist = likedPlaylist,
+                    route = "auto_playlist/liked",
+                    tag = "Favorites",
+                    iconRes = R.drawable.favorite,
+                    accentColor = Color(0xFFC84B6E),
+                    subtitle = "Your liked tracks",
+                )
+            } else null,
+            if (showDownloaded) {
+                NocturneCollectionCardModel(
+                    playlist = downloadPlaylist,
+                    route = "auto_playlist/downloaded",
+                    tag = "Offline",
+                    iconRes = R.drawable.offline,
+                    accentColor = Color(0xFF287A5C),
+                    subtitle = "Saved on device",
+                )
+            } else null,
+            if (showTop) {
+                NocturneCollectionCardModel(
+                    playlist = topPlaylist,
+                    route = "top_playlist/$topSize",
+                    tag = "Charts",
+                    iconRes = R.drawable.trending_up,
+                    accentColor = Color(0xFFC88719),
+                    subtitle = "Most played",
+                )
+            } else null,
+            if (showCached) {
+                NocturneCollectionCardModel(
+                    playlist = cachePlaylist,
+                    route = "cache_playlist/cached",
+                    tag = "Cache",
+                    iconRes = R.drawable.cached,
+                    accentColor = Color(0xFF423C8C),
+                    subtitle = "Instant playback",
+                )
+            } else null,
         )
     }
 
@@ -249,12 +269,15 @@ fun LibraryPlaylistsScreen(
     val canEnterReorderMode = sortType == PlaylistSortType.CUSTOM && selectedTagIds.isEmpty()
     var reorderEnabled by rememberSaveable { mutableStateOf(false) }
     val canReorderPlaylists = canEnterReorderMode && reorderEnabled
-    val listHeaderItems = 2 + (if (autoPlaylists.isNotEmpty()) 1 else 0)
+    // Quick pills + Filter + Collections + Header = 3..4 top items before playlists
+    val listHeaderItems = 3 + (if (collections.isNotEmpty()) 1 else 0)
     val mutableVisiblePlaylists = remember { mutableStateListOf<Playlist>() }
     var dragInfo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val reorderableState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
-        scrollThresholdPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues(),
+        scrollThresholdPadding = LocalPlayerAwareWindowInsets.current
+            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            .asPaddingValues(),
     ) { from, to ->
         if (!canReorderPlaylists) return@rememberReorderableLazyListState
         if (from.index < listHeaderItems || to.index < listHeaderItems) return@rememberReorderableLazyListState
@@ -267,12 +290,11 @@ fun LibraryPlaylistsScreen(
         }
 
         val currentDragInfo = dragInfo
-        dragInfo =
-            if (currentDragInfo == null) {
-                fromIndex to toIndex
-            } else {
-                currentDragInfo.first to toIndex
-            }
+        dragInfo = if (currentDragInfo == null) {
+            fromIndex to toIndex
+        } else {
+            currentDragInfo.first to toIndex
+        }
 
         mutableVisiblePlaylists.move(fromIndex, toIndex)
     }
@@ -301,7 +323,7 @@ fun LibraryPlaylistsScreen(
         }
         dragInfo = null
     }
-    
+
     LaunchedEffect(canEnterReorderMode) {
         if (!canEnterReorderMode) reorderEnabled = false
     }
@@ -310,13 +332,7 @@ fun LibraryPlaylistsScreen(
     val scrollToTop =
         backStackEntry?.savedStateHandle?.getStateFlow("scrollToTop", false)?.collectAsState()
 
-    val (innerTubeCookie) = rememberPreference(InnerTubeCookieKey, "")
-    val isLoggedIn = remember(innerTubeCookie) {
-        "SAPISID" in parseCookieString(innerTubeCookie)
-    }
-
     val (ytmSync) = rememberPreference(YtmSyncKey, true)
-    val (disableBlur) = rememberPreference(DisableBlurKey, true)
 
     LaunchedEffect(Unit) {
         if (ytmSync) {
@@ -335,8 +351,6 @@ fun LibraryPlaylistsScreen(
             backStackEntry?.savedStateHandle?.set("scrollToTop", false)
         }
     }
-
-    val surfaceColor = MaterialTheme.colorScheme.surface
 
     var showChoiceDialog by rememberSaveable { mutableStateOf(false) }
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
@@ -369,14 +383,14 @@ fun LibraryPlaylistsScreen(
                     val summary = PlaylistImporter.importFromCsv(
                         database = database,
                         csvReader = reader,
-                        playlistName = displayName
+                        playlistName = displayName,
                     )
                     withContext(Dispatchers.Main) {
                         val msg = appContext.getString(
                             R.string.import_summary,
                             summary.playlistName,
                             summary.matched,
-                            summary.unmatched
+                            summary.unmatched,
                         )
                         Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show()
                         summary.quotaNotice?.let { notice ->
@@ -394,7 +408,7 @@ fun LibraryPlaylistsScreen(
     }
 
     if (showChoiceDialog) {
-        com.mudassir131.yt.ui.component.PlaylistActionChoiceDialog(
+        PlaylistActionChoiceDialog(
             onDismiss = { showChoiceDialog = false },
             onCreateClick = { showCreatePlaylistDialog = true },
             onImportYouTubeClick = { showImportPlaylistDialog = true },
@@ -412,10 +426,10 @@ fun LibraryPlaylistsScreen(
                         "text/plain",
                         "text/*",
                         "application/octet-stream",
-                        "*/*"
+                        "*/*",
                     )
                 )
-            }
+            },
         )
     }
 
@@ -423,83 +437,211 @@ fun LibraryPlaylistsScreen(
         CreatePlaylistDialog(
             onDismiss = { showCreatePlaylistDialog = false },
             initialTextFieldValue = initialTextFieldValue,
-            allowSyncing = allowSyncing
+            allowSyncing = allowSyncing,
         )
     }
 
     if (showImportPlaylistDialog) {
-        com.mudassir131.yt.ui.component.PlaylistImportDialog(
-            onDismiss = { showImportPlaylistDialog = false }
+        PlaylistImportDialog(
+            onDismiss = { showImportPlaylistDialog = false },
         )
     }
 
     if (showImportSpotifyPlaylistDialog) {
-        com.mudassir131.yt.ui.component.SpotifyPlaylistImportDialog(
-            onDismiss = { showImportSpotifyPlaylistDialog = false }
+        SpotifyPlaylistImportDialog(
+            onDismiss = { showImportSpotifyPlaylistDialog = false },
         )
     }
 
-    val headerContent = @Composable {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp),
+    val brandAccent = nocturneBrandAccent()
+
+    val quickActionsBar = @Composable {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SortHeader(
-                sortType = sortType,
-                sortDescending = sortDescending,
-                onSortTypeChange = onSortTypeChange,
-                onSortDescendingChange = onSortDescendingChange,
-                sortTypeText = { sortType ->
-                    when (sortType) {
-                        PlaylistSortType.CREATE_DATE -> R.string.sort_by_create_date
-                        PlaylistSortType.NAME -> R.string.sort_by_name
-                        PlaylistSortType.SONG_COUNT -> R.string.sort_by_song_count
-                        PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
-                        PlaylistSortType.CUSTOM -> R.string.sort_by_custom
-                    }
-                },
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            Text(
-                text = pluralStringResource(
-                    R.plurals.n_playlist,
-                    playlists.size,
-                    playlists.size
-                ),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-
-            if (canEnterReorderMode) {
-                IconButton(
-                    onClick = { reorderEnabled = !reorderEnabled },
-                    modifier = Modifier.padding(start = 6.dp),
+            item(key = "pill_new_playlist") {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { showCreatePlaylistDialog = true }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        painter = painterResource(if (reorderEnabled) R.drawable.lock_open else R.drawable.lock),
+                        painter = painterResource(R.drawable.add),
                         contentDescription = null,
+                        tint = brandAccent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.create_playlist),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
             }
 
-            IconButton(
-                onClick = {
-                    viewType = viewType.toggle()
-                },
-                modifier = Modifier.padding(start = 6.dp, end = 6.dp),
+            item(key = "pill_spotify") {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { showImportSpotifyPlaylistDialog = true }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    SpotifyWaveGlyph(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = "Connect Spotify",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+
+            item(key = "pill_import") {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable { showChoiceDialog = true }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.playlist_import),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = "Import",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
+
+    val collectionsCarousel = @Composable {
+        if (collections.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 8.dp),
             ) {
-                Icon(
-                    painter =
-                    painterResource(
-                        when (viewType) {
-                            LibraryViewType.LIST -> R.drawable.list
-                            LibraryViewType.GRID -> R.drawable.grid_view
-                        },
-                    ),
-                    contentDescription = null,
+                Text(
+                    text = "COLLECTIONS",
+                    color = brandAccent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.6.sp,
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(
+                        items = collections,
+                        key = { _, item -> item.route },
+                    ) { _, item ->
+                        NocturneCollectionCard(
+                            item = item,
+                            onClick = { navController.navigate(item.route) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val headerContent = @Composable {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            ) {
+                Text(
+                    text = "YOUR PLAYLISTS",
+                    color = brandAccent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.6.sp,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.n_playlist,
+                        playlists.size,
+                        playlists.size,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp, end = 6.dp),
+            ) {
+                SortHeader(
+                    sortType = sortType,
+                    sortDescending = sortDescending,
+                    onSortTypeChange = onSortTypeChange,
+                    onSortDescendingChange = onSortDescendingChange,
+                    sortTypeText = { s ->
+                        when (s) {
+                            PlaylistSortType.CREATE_DATE -> R.string.sort_by_create_date
+                            PlaylistSortType.NAME -> R.string.sort_by_name
+                            PlaylistSortType.SONG_COUNT -> R.string.sort_by_song_count
+                            PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
+                            PlaylistSortType.CUSTOM -> R.string.sort_by_custom
+                        }
+                    },
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                if (canEnterReorderMode) {
+                    IconButton(
+                        onClick = { reorderEnabled = !reorderEnabled },
+                    ) {
+                        Icon(
+                            painter = painterResource(if (reorderEnabled) R.drawable.lock_open else R.drawable.lock),
+                            contentDescription = null,
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = { viewType = viewType.toggle() },
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            when (viewType) {
+                                LibraryViewType.LIST -> R.drawable.list
+                                LibraryViewType.GRID -> R.drawable.grid_view
+                            },
+                        ),
+                        contentDescription = null,
+                    )
+                }
             }
         }
     }
@@ -513,78 +655,35 @@ fun LibraryPlaylistsScreen(
             .pullToRefresh(
                 state = pullRefreshState,
                 isRefreshing = isRefreshing,
-                onRefresh = { if (ytmSync) viewModel.sync() }
+                onRefresh = { if (ytmSync) viewModel.sync() },
             ),
     ) {
+        val bottomContentPadding = LocalPlayerAwareWindowInsets.current
+            .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            .asPaddingValues()
+
         when (viewType) {
             LibraryViewType.LIST -> {
                 LazyColumn(
                     state = lazyListState,
-                    contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues(),
+                    contentPadding = bottomContentPadding,
                 ) {
-                    item(
-                        key = "filter",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
+                    item(key = "quick_actions", contentType = CONTENT_TYPE_HEADER) {
+                        quickActionsBar()
+                    }
+
+                    item(key = "filter", contentType = CONTENT_TYPE_HEADER) {
                         filterContent()
                     }
 
-                    item(
-                        key = "header",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
+                    if (collections.isNotEmpty()) {
+                        item(key = "collections_carousel", contentType = CONTENT_TYPE_HEADER) {
+                            collectionsCarousel()
+                        }
+                    }
+
+                    item(key = "header", contentType = CONTENT_TYPE_HEADER) {
                         headerContent()
-                    }
-
-                    if (autoPlaylists.isNotEmpty()) {
-                        item(
-                            key = "autoPlaylistsGroup",
-                            contentType = CONTENT_TYPE_PLAYLIST,
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    autoPlaylists.forEachIndexed { index, (playlist, route) ->
-                                        val isFirst = index == 0
-                                        val isLast = index == autoPlaylists.size - 1
-                                        val itemShape = when {
-                                            isFirst && isLast -> RoundedCornerShape(24.dp)
-                                            isFirst -> RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-                                            isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 24.dp, bottomEnd = 24.dp)
-                                            else -> androidx.compose.ui.graphics.RectangleShape
-                                        }
-
-                                        PlaylistListItem(
-                                            playlist = playlist,
-                                            autoPlaylist = true,
-                                            shape = itemShape,
-                                            containerColor = Color.Transparent,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { navController.navigate(route) },
-                                        )
-
-                                        if (index < autoPlaylists.size - 1) {
-                                            HorizontalDivider(
-                                                modifier = Modifier.padding(start = 76.dp, end = 16.dp),
-                                                thickness = 0.5.dp,
-                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (visiblePlaylists.isEmpty()) {
-                        item {
-                        }
                     }
 
                     if (canReorderPlaylists) {
@@ -598,7 +697,7 @@ fun LibraryPlaylistsScreen(
                                 key = playlist.id,
                             ) {
                                 CompositionLocalProvider(
-                                    LocalListItemShape provides getGroupShape(index, mutableVisiblePlaylists.size)
+                                    LocalListItemShape provides getGroupShape(index, mutableVisiblePlaylists.size),
                                 ) {
                                     LibraryPlaylistListItem(
                                         navController = navController,
@@ -619,7 +718,7 @@ fun LibraryPlaylistsScreen(
                             contentType = { _, _ -> CONTENT_TYPE_PLAYLIST },
                         ) { index, playlist ->
                             CompositionLocalProvider(
-                                LocalListItemShape provides getGroupShape(index, visiblePlaylists.size)
+                                LocalListItemShape provides getGroupShape(index, visiblePlaylists.size),
                             ) {
                                 LibraryPlaylistListItem(
                                     navController = navController,
@@ -634,24 +733,30 @@ fun LibraryPlaylistsScreen(
                 }
 
                 HideOnScrollFAB(
+                    visible = !newNavbar,
                     lazyListState = lazyListState,
                     icon = R.drawable.add,
                     hideOnScroll = false,
-                    onClick = {
-                        showChoiceDialog = true
-                    },
+                    onClick = { showChoiceDialog = true },
                 )
             }
 
             LibraryViewType.GRID -> {
                 LazyVerticalGrid(
                     state = lazyGridState,
-                    columns =
-                    GridCells.Adaptive(
+                    columns = GridCells.Adaptive(
                         minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
                     ),
-                    contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues(),
+                    contentPadding = bottomContentPadding,
                 ) {
+                    item(
+                        key = "quick_actions",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        quickActionsBar()
+                    }
+
                     item(
                         key = "filter",
                         span = { GridItemSpan(maxLineSpan) },
@@ -660,105 +765,22 @@ fun LibraryPlaylistsScreen(
                         filterContent()
                     }
 
+                    if (collections.isNotEmpty()) {
+                        item(
+                            key = "collections_carousel",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            collectionsCarousel()
+                        }
+                    }
+
                     item(
                         key = "header",
                         span = { GridItemSpan(maxLineSpan) },
                         contentType = CONTENT_TYPE_HEADER,
                     ) {
                         headerContent()
-                    }
-
-                    if (showLiked) {
-                        item(
-                            key = "likedPlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) {
-                            PlaylistGridItem(
-                                playlist = likedPlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            navController.navigate("auto_playlist/liked")
-                                        },
-                                    )
-                                    .animateItem(),
-                            )
-                        }
-                    }
-
-                    if (showDownloaded) {
-                        item(
-                            key = "downloadedPlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) {
-                            PlaylistGridItem(
-                                playlist = downloadPlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            navController.navigate("auto_playlist/downloaded")
-                                        },
-                                    )
-                                    .animateItem(),
-                            )
-                        }
-                    }
-
-                    if (showTop) {
-                        item(
-                            key = "TopPlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) {
-                            PlaylistGridItem(
-                                playlist = topPlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            navController.navigate("top_playlist/$topSize")
-                                        },
-                                    )
-                                    .animateItem(),
-                            )
-                        }
-                    }
-
-                    if (showCached) {
-                        item(
-                            key = "cachePlaylist",
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) {
-                            PlaylistGridItem(
-                                playlist = cachePlaylist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            navController.navigate("cache_playlist/cached")
-                                        },
-                                    )
-                                    .animateItem(),
-                            )
-                        }
-                    }
-
-                    if (visiblePlaylists.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                        }
                     }
 
                     items(
@@ -776,12 +798,11 @@ fun LibraryPlaylistsScreen(
                 }
 
                 HideOnScrollFAB(
+                    visible = !newNavbar,
                     lazyListState = lazyGridState,
                     icon = R.drawable.add,
                     hideOnScroll = false,
-                    onClick = {
-                        showChoiceDialog = true
-                    },
+                    onClick = { showChoiceDialog = true },
                 )
             }
         }
@@ -791,8 +812,78 @@ fun LibraryPlaylistsScreen(
             state = pullRefreshState,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues()),
+                .padding(bottomContentPadding),
         )
     }
 }
 
+@Composable
+private fun NocturneCollectionCard(
+    item: NocturneCollectionCardModel,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(152.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.Start)
+                .clip(RoundedCornerShape(50))
+                .background(item.accentColor.copy(alpha = 0.14f))
+                .border(0.75.dp, item.accentColor.copy(alpha = 0.28f), RoundedCornerShape(50))
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+        ) {
+            Text(
+                text = item.tag,
+                color = item.accentColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(CircleShape)
+                .background(item.accentColor.copy(alpha = 0.16f))
+                .padding(6.dp)
+                .clip(CircleShape)
+                .background(item.accentColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(item.iconRes),
+                contentDescription = item.playlist.playlist.name,
+                tint = Color.White,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = item.playlist.playlist.name,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = item.subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
