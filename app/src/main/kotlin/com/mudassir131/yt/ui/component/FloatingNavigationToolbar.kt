@@ -12,7 +12,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,11 +21,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -48,9 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -65,85 +61,51 @@ fun FloatingNavigationToolbar(
     slim: Boolean = false,
     pureBlack: Boolean,
     modifier: Modifier = Modifier,
-    accentColor: Color = nocturneBrandAccent(),
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     isSelected: (Screens) -> Boolean,
     onItemClick: (Screens, Boolean) -> Unit,
     onIdentifyClick: () -> Unit,
     onHistoryClick: () -> Unit,
     onStatsClick: () -> Unit,
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val toolbarContainerColor = floatingToolbarContainerColor(pureBlack = pureBlack, isDark = isDark)
-    val glassBorderColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.78f)
+    val toolbarContainerColor = floatingToolbarContainerColor(pureBlack = pureBlack)
     var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
-    var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
-    var showSpotifyImportDialog by rememberSaveable { mutableStateOf(false) }
 
-    if (showCreatePlaylistDialog) {
-        CreatePlaylistDialog(
-            onDismiss = { showCreatePlaylistDialog = false },
-        )
-    }
-    if (showSpotifyImportDialog) {
-        SpotifyPlaylistImportDialog(
-            onDismiss = { showSpotifyImportDialog = false },
-        )
-    }
-
-    val searchItem = items.firstOrNull { it.route == Screens.Search.route }
-    val pillItems = items.filterNot { it.route == Screens.Search.route }
-    val splitIndex = (pillItems.size + 1) / 2
-    val leadingItems = pillItems.take(splitIndex)
-    val trailingItems = pillItems.drop(splitIndex)
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .widthIn(max = 460.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
     ) {
-        // Frosted glassmorphic pill
         Surface(
             modifier = Modifier
-                .weight(1f)
-                .height(58.dp)
-                .shadow(
-                    elevation = 16.dp,
-                    shape = CircleShape,
-                    ambientColor = Color(0x28000000),
-                    spotColor = Color(0x30000000),
-                )
-                .border(1.dp, glassBorderColor, CircleShape),
-            shape = CircleShape,
+                .widthIn(max = 480.dp)
+                .wrapContentSize(),
+            shape = RoundedCornerShape(32.dp),
             color = toolbarContainerColor,
-            tonalElevation = 0.dp,
+            tonalElevation = 3.dp,
+            shadowElevation = 8.dp,
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                leadingItems.forEach { screen ->
+                items.forEach { screen ->
                     val selected = isSelected(screen)
+
                     FloatingNavigationToolbarItem(
                         screen = screen,
                         selected = selected,
                         pureBlack = pureBlack,
                         slim = slim,
-                        accentColor = accentColor,
                         onClick = { onItemClick(screen, selected) },
                     )
                 }
 
-                // Elevated center '+' quick action hub
                 Box(contentAlignment = Alignment.Center) {
-                    val fabContainerColor = floatingToolbarFabContainerColor(pureBlack = pureBlack, isDark = isDark)
-                    val fabContentColor = floatingToolbarFabContentColor(pureBlack = pureBlack, isDark = isDark, accentColor = accentColor)
+                    val fabContainerColor = floatingToolbarFabContainerColor(pureBlack = pureBlack)
+                    val fabContentColor = floatingToolbarFabContentColor(pureBlack = pureBlack)
                     val rotation by animateFloatAsState(
-                        targetValue = if (fabMenuExpanded) 45f else 0f,
+                        targetValue = if (fabMenuExpanded) 90f else 0f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMedium,
@@ -156,18 +118,17 @@ fun FloatingNavigationToolbar(
                         shape = CircleShape,
                         color = fabContainerColor,
                         contentColor = fabContentColor,
-                        shadowElevation = 6.dp,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             Icon(
-                                painter = painterResource(R.drawable.add),
-                                contentDescription = "Quick Actions",
+                                painter = painterResource(if (fabMenuExpanded) R.drawable.close else R.drawable.more_vert),
+                                contentDescription = "More Options",
                                 modifier = Modifier
-                                    .size(21.dp)
+                                    .size(22.dp)
                                     .rotate(rotation),
                                 tint = fabContentColor,
                             )
@@ -177,42 +138,10 @@ fun FloatingNavigationToolbar(
                     DropdownMenu(
                         expanded = fabMenuExpanded,
                         onDismissRequest = { fabMenuExpanded = false },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
                         tonalElevation = 8.dp,
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.create_playlist)) },
-                            onClick = {
-                                fabMenuExpanded = false
-                                showCreatePlaylistDialog = true
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.playlist_add),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
-                            colors = getMenuColors(pureBlack),
-                        )
-
-                        DropdownMenuItem(
-                            text = { Text("Import Spotify Playlist") },
-                            onClick = {
-                                fabMenuExpanded = false
-                                showSpotifyImportDialog = true
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.playlist_import),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
-                            colors = getMenuColors(pureBlack),
-                        )
-
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.music_recognition)) },
                             onClick = {
@@ -262,55 +191,6 @@ fun FloatingNavigationToolbar(
                         )
                     }
                 }
-
-                trailingItems.forEach { screen ->
-                    val selected = isSelected(screen)
-                    FloatingNavigationToolbarItem(
-                        screen = screen,
-                        selected = selected,
-                        pureBlack = pureBlack,
-                        slim = slim,
-                        accentColor = accentColor,
-                        onClick = { onItemClick(screen, selected) },
-                    )
-                }
-            }
-        }
-
-        // Detached circular Search button on the right
-        searchItem?.let { screen ->
-            val selected = isSelected(screen)
-            Spacer(modifier = Modifier.width(10.dp))
-            Surface(
-                onClick = { onItemClick(screen, selected) },
-                shape = CircleShape,
-                color = if (selected) {
-                    floatingToolbarSelectedItemContainerColor(pureBlack = pureBlack, isDark = isDark, accentColor = accentColor)
-                } else {
-                    toolbarContainerColor
-                },
-                modifier = Modifier
-                    .size(58.dp)
-                    .shadow(
-                        elevation = 16.dp,
-                        shape = CircleShape,
-                        ambientColor = Color(0x28000000),
-                        spotColor = Color(0x30000000),
-                    )
-                    .border(1.dp, glassBorderColor, CircleShape),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(if (selected) screen.iconIdActive else screen.iconIdInactive),
-                        contentDescription = stringResource(screen.titleId),
-                        tint = if (selected) {
-                            floatingToolbarSelectedItemContentColor(pureBlack = pureBlack, isDark = isDark, accentColor = accentColor)
-                        } else {
-                            floatingToolbarItemContentColor(pureBlack = pureBlack)
-                        },
-                        modifier = Modifier.size(23.dp),
-                    )
-                }
             }
         }
     }
@@ -330,21 +210,19 @@ private fun FloatingNavigationToolbarItem(
     selected: Boolean,
     pureBlack: Boolean,
     slim: Boolean,
-    accentColor: Color,
     onClick: () -> Unit,
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val shape = RoundedCornerShape(24.dp)
     val containerColor by animateColorAsState(
         targetValue = when {
-            selected -> floatingToolbarSelectedItemContainerColor(pureBlack = pureBlack, isDark = isDark, accentColor = accentColor)
+            selected -> floatingToolbarSelectedItemContainerColor(pureBlack = pureBlack)
             else -> Color.Transparent
         },
         label = "item_container_color",
     )
     val contentColor by animateColorAsState(
         targetValue = when {
-            selected -> floatingToolbarSelectedItemContentColor(pureBlack = pureBlack, isDark = isDark, accentColor = accentColor)
+            selected -> floatingToolbarSelectedItemContentColor(pureBlack = pureBlack)
             else -> floatingToolbarItemContentColor(pureBlack = pureBlack)
         },
         label = "item_content_color",
@@ -375,10 +253,10 @@ private fun FloatingNavigationToolbarItem(
                 role = Role.Tab,
                 onClick = onClick,
             )
-            .widthIn(min = 44.dp)
+            .widthIn(min = 48.dp)
             .padding(
-                horizontal = if (showLabel) 13.dp else 10.dp,
-                vertical = 9.dp,
+                horizontal = if (showLabel) 16.dp else 12.dp,
+                vertical = 10.dp,
             ),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -387,15 +265,15 @@ private fun FloatingNavigationToolbarItem(
             painter = painterResource(if (selected) screen.iconIdActive else screen.iconIdInactive),
             contentDescription = stringResource(screen.titleId),
             tint = contentColor,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(24.dp),
         )
 
         if (showLabel) {
-            Spacer(modifier = Modifier.size(6.dp))
+            Spacer(modifier = Modifier.size(8.dp))
             Text(
                 text = stringResource(screen.titleId),
                 color = contentColor,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -404,44 +282,24 @@ private fun FloatingNavigationToolbarItem(
 }
 
 @Composable
-private fun floatingToolbarContainerColor(pureBlack: Boolean, isDark: Boolean): Color =
-    when {
-        pureBlack -> Color.Black.copy(alpha = 0.92f)
-        isDark -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.9f)
-        else -> Color.White.copy(alpha = 0.86f)
-    }
+private fun floatingToolbarContainerColor(pureBlack: Boolean): Color =
+    if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
 
 @Composable
-private fun floatingToolbarFabContainerColor(pureBlack: Boolean, isDark: Boolean): Color =
-    when {
-        pureBlack -> Color.White.copy(alpha = 0.16f)
-        isDark -> MaterialTheme.colorScheme.surfaceContainerHighest
-        else -> Color.White
-    }
+private fun floatingToolbarFabContainerColor(pureBlack: Boolean): Color =
+    if (pureBlack) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.tertiaryContainer
 
 @Composable
-private fun floatingToolbarFabContentColor(pureBlack: Boolean, isDark: Boolean, accentColor: Color): Color =
-    when {
-        pureBlack -> Color.White
-        isDark -> MaterialTheme.colorScheme.onSurface
-        else -> accentColor
-    }
+private fun floatingToolbarFabContentColor(pureBlack: Boolean): Color =
+    if (pureBlack) Color.White else MaterialTheme.colorScheme.onTertiaryContainer
 
 @Composable
-private fun floatingToolbarSelectedItemContainerColor(pureBlack: Boolean, isDark: Boolean, accentColor: Color): Color =
-    when {
-        pureBlack -> Color.White.copy(alpha = 0.14f)
-        isDark -> MaterialTheme.colorScheme.secondaryContainer
-        else -> accentColor.copy(alpha = 0.12f)
-    }
+private fun floatingToolbarSelectedItemContainerColor(pureBlack: Boolean): Color =
+    if (pureBlack) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.secondaryContainer
 
 @Composable
-private fun floatingToolbarSelectedItemContentColor(pureBlack: Boolean, isDark: Boolean, accentColor: Color): Color =
-    when {
-        pureBlack -> Color.White
-        isDark -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> accentColor
-    }
+private fun floatingToolbarSelectedItemContentColor(pureBlack: Boolean): Color =
+    if (pureBlack) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
 
 @Composable
 private fun floatingToolbarItemContentColor(pureBlack: Boolean): Color =
