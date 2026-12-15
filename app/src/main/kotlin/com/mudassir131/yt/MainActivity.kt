@@ -853,7 +853,6 @@ class MainActivity : ComponentActivity() {
                     val topLevelScreens =
                         listOf(
                             Screens.Home.route,
-                            Screens.Discover.route,
                             Screens.Stats.route,
                             Screens.History.route,
                             Screens.Library.route,
