@@ -27,6 +27,13 @@ sealed class Screens(
         route = "home"
     )
 
+    object Discover : Screens(
+        titleId = R.string.explore,
+        iconIdInactive = R.drawable.explore_outlined,
+        iconIdActive = R.drawable.explore_filled,
+        route = "explore"
+    )
+
     object Search : Screens(
         titleId = R.string.search,
         iconIdInactive = R.drawable.search,
@@ -59,9 +66,9 @@ sealed class Screens(
 
 
     companion object {
-        val MainScreens = listOf(Home, Stats, History, Library, Search)
+        val MainScreens = listOf(Home, Discover, Stats, History, Library, Search)
 
-        /** Tabs for the expressive bottom bar: Home → Search → Library, overflow in More. */
-        val ExpressiveScreens = listOf(Home, Search, Library)
+        /** Tabs for the floating bottom bar: Home -> Discover -> Library -> Search. */
+        val ExpressiveScreens = listOf(Home, Discover, Library, Search)
     }
 }
